@@ -1,6 +1,6 @@
 /*!
  * STGraphX Embedded Player Bundle
- * Generated: 2026-10-15T09:29:38.576Z
+ * Generated: 2026-10-22T11:17:31.214Z
  */
 
 /* --- i18n-inline.js --- */
@@ -86,6 +86,7 @@ window.STGraphXI18nBundles = {
     "context.bg.newEllipse": "Variabile algebrica",
     "context.bg.newLedWidget": "LED",
     "context.bg.newMatrixWidget": "Matrice",
+    "context.bg.newNetworkWidget": "Rete",
     "context.bg.newRect": "Variabile di stato",
     "context.bg.newSelectWidget": "Selettore",
     "context.bg.newSliderWidget": "Slider",
@@ -160,6 +161,7 @@ window.STGraphXI18nBundles = {
     "menu.insert.group.outputWidgets": "Widget di output",
     "menu.insert.ledWidget": "LED",
     "menu.insert.matrixWidget": "Matrice",
+    "menu.insert.networkWidget": "Rete",
     "menu.insert.qualitativeGraph": "Qualitative Graph Building...",
     "menu.insert.rect": "Variabile di stato",
     "menu.insert.selectWidget": "Selettore",
@@ -170,6 +172,7 @@ window.STGraphXI18nBundles = {
     "menu.insert.textWidget": "Testo output",
     "menu.insert.xyChartWidget": "Grafico x-y",
     "menu.insert.barPlotWidget": "Grafico a barre",
+    "menu.insert.histogramWidget": "Istogramma",
     "menu.run": "Esegui",
     "menu.run.analyze": "Analizza modello...",
     "menu.run.execute": "Completo",
@@ -180,7 +183,9 @@ window.STGraphXI18nBundles = {
     "menu.run.timedToggle": "Temporizzato",
     "menu.run.watch": "Watch / breakpoint",
     "menu.tools": "Tools",
+    "menu.tools.functionalLoops": "Esegui Diagramma dei Loop Funzionali",
     "menu.tools.sensitivity": "Analisi di sensibilità...",
+    "menu.tools.scenarios": "Gestore scenari...",
     "menu.time": "t = {time}",
     "menu.view": "Vista",
     "menu.view.dashboard": "Dashboard...",
@@ -227,6 +232,10 @@ window.STGraphXI18nBundles = {
     "sensitivity.samples": "Campioni",
     "sensitivity.choose": "Seleziona...",
     "sensitivity.run": "Esegui analisi",
+    "sensitivity.export": "Scarica CSV",
+    "sensitivity.exported": "CSV dell'analisi scaricato.",
+    "sensitivity.exportImage": "Scarica immagine",
+    "sensitivity.exportedImage": "Immagine del grafico scaricata.",
     "sensitivity.running": "Analisi in corso...",
     "sensitivity.empty": "Scegli input, output e intervallo, quindi esegui l'analisi.",
     "sensitivity.results.input": "Valore di {name}",
@@ -238,6 +247,16 @@ window.STGraphXI18nBundles = {
     "sensitivity.error.preparation": "Impossibile preparare il modello per l'analisi.",
     "sensitivity.error.running": "Ferma prima l'esecuzione temporizzata.",
     "sensitivity.error.nonNumeric": "Output non numerico",
+    "sensitivity.chart.aria": "Grafico di sensibilità: {output} in funzione di {input}",
+    "scenarios.title": "Gestore scenari",
+    "scenarios.saveCurrent": "Salva configurazione corrente",
+    "scenarios.empty": "Nessuno scenario salvato.",
+    "scenarios.apply": "Applica",
+    "scenarios.edit": "Modifica",
+    "scenarios.duplicate": "Duplica",
+    "scenarios.editorTitle": "Configurazione scenario",
+    "scenarios.name": "Nome",
+    "scenarios.namePlaceholder": "Nome scenario",
     "functionalLoops.run": "Esegui analisi",
     "functionalLoops.export": "Esporta CSV",
     "functionalLoops.maxCycles": "Numero massimo di loop",
@@ -377,8 +396,10 @@ window.STGraphXI18nBundles = {
     "panel.widgetDpad": "D-pad",
     "panel.widgetChart": "Grafico x-y",
     "panel.widgetBarPlot": "Grafico a barre",
+    "panel.widgetHistogram": "Istogramma",
     "panel.widgetLed": "LED",
     "panel.widgetMatrix": "Matrice",
+    "panel.widgetNetwork": "Rete",
     "panel.widgetSelect": "Selettore",
     "panel.widgetSlider": "Slider",
     "panel.widgetTable": "Tabella",
@@ -790,6 +811,13 @@ window.STGraphXI18nBundles = {
     "widget.buttonValueLabel": "Valore iniziale vero",
     "widget.chartTitle": "Grafico x-y {id}",
     "widget.barPlotTitle": "Grafico a barre {id}",
+    "widget.histogramTitle": "Istogramma {id}",
+    "widget.histogramEmpty": "Scegli una variabile di output numerica, scalare o array.",
+    "widget.histogramSource": "Valori",
+    "widget.histogramBins": "Bin",
+    "widget.histogramColor": "Colore",
+    "widget.histogramBorderColor": "Colore bordo",
+    "widget.histogramBorderWidth": "Spessore bordo",
     "widget.barPlotHelp": "Scegli due array paralleli: ogni coppia X[i], Y[i] viene disegnata come una barra.",
     "widget.barPlotArrays": "Array X e Y",
     "widget.barXSource": "Array X",
@@ -817,6 +845,11 @@ window.STGraphXI18nBundles = {
     "widget.legendPositionMode.top-left": "Alto sinistra",
     "widget.legendPositionMode.top-right": "Alto destra",
     "widget.lineColor": "Colore linea",
+    "widget.lineAlpha": "Alpha linea",
+    "widget.lineActive": "Linee",
+    "widget.lineProperties": "Proprietà linea",
+    "widget.pointActive": "Punti",
+    "widget.pointProperties": "Proprietà punti",
     "widget.lineStyle": "Linea",
     "widget.lineStyleMode.dashed": "Tratteggiata",
     "widget.lineStyleMode.dotted": "Punteggiata",
@@ -847,6 +880,28 @@ window.STGraphXI18nBundles = {
     "widget.matrixSurfaceStyle.solid": "Continua",
     "widget.matrixSurfaceStyle.wireframe": "Wireframe",
     "widget.matrixTitle": "Matrice {id}",
+    "widget.networkTitle": "Rete {id}",
+    "widget.networkSourceLabel": "Matrice",
+    "widget.networkAppearance": "Aspetto",
+    "widget.networkLayout": "Layout",
+    "widget.networkLayout.circular": "Circolare",
+    "widget.networkLayout.kamada-kawai": "Kamada–Kawai",
+    "widget.networkLayout.sugiyama": "Sugiyama",
+    "widget.networkLayout.radial": "Radiale",
+    "widget.networkLayout.spring": "Spring",
+    "widget.networkScaleNodes": "Dimensione in base ai link entranti",
+    "widget.networkShowLabels": "Mostra etichette dei nodi",
+    "widget.networkNodeRadius": "Dimensione nodi",
+    "widget.networkLinkWidth": "Spessore base link",
+    "widget.networkLinkColor": "Colore link",
+    "widget.networkLinkAlpha": "Trasparenza link",
+    "widget.networkNodeFill": "Riempimento nodi",
+    "widget.networkNodeAlpha": "Trasparenza nodi",
+    "widget.networkNodeStroke": "Bordo nodi",
+    "widget.networkEmpty": "Nessuna matrice disponibile.",
+    "widget.networkInvalid": "La rete richiede una matrice quadrata con soli valori numerici non negativi.",
+    "widget.networkZoomIn": "Ingrandisci rete",
+    "widget.networkZoomOut": "Riduci rete",
     "widget.matrixValueMax": "Max",
     "widget.matrixValueMin": "Min",
     "widget.matrixViewMode": "Vista",
@@ -859,6 +914,7 @@ window.STGraphXI18nBundles = {
     "widget.noPairs": "Nessuna coppia",
     "widget.outputOnly": "Solo nodi output",
     "widget.pointColor": "Colore punti",
+    "widget.pointAlpha": "Alpha punti",
     "widget.pointSize": "Dim. punto",
     "widget.pointSizeShort": "Dimensione",
     "widget.removeColumn": "Rimuovi colonna",
@@ -878,6 +934,7 @@ window.STGraphXI18nBundles = {
     "widget.seriesPointsMode.last": "Ultimo punto",
     "widget.seriesPointsMode.none": "No punti",
     "widget.showGrid": "Griglia",
+    "widget.showAxes": "Mostra assi",
     "widget.showHistory": "Serie storica",
     "widget.showInstantProfile": "Profilo istantaneo",
     "widget.showTimeSeries": "Serie nel tempo",
@@ -1002,11 +1059,13 @@ window.STGraphXI18nBundles = {
     "status.widgetDpadCreated": "Widget D-pad creato.",
     "status.widgetChartCreated": "Widget grafico x-y creato.",
     "status.widgetBarPlotCreated": "Widget grafico a barre creato.",
+    "status.widgetHistogramCreated": "Widget istogramma creato.",
     "status.widgetCopied": "Contenuto del widget copiato.",
     "status.widgetCreated": "Widget tabella creato.",
     "status.widgetDeleted": "Widget eliminato.",
     "status.widgetLedCreated": "Widget LED creato.",
     "status.widgetMatrixCreated": "Widget matrice creato.",
+    "status.widgetNetworkCreated": "Widget rete creato.",
     "status.widgetMinimized": "Widget minimizzato.",
     "status.widgetMoved": "Widget spostato.",
     "status.widgetResized": "Widget ridimensionato.",
@@ -1065,6 +1124,12 @@ window.STGraphXI18nBundles = {
     "tooltip.menu.insert.dpad": "Inserisce un D-pad di input: su vale 1, destra 2, giù 3 e sinistra 4; a riposo vale 0.",
     "tooltip.menu.insert.chart": "Inserisce un widget grafico x-y.",
     "tooltip.menu.insert.barPlot": "Inserisce un widget grafico a barre usando due array: X e Y.",
+    "tooltip.menu.insert.histogram": "Inserisce un istogramma per una variabile numerica o un array di valori.",
+    "tooltip.widget.histogramSource": "Variabile di output che contiene i campioni da raggruppare.",
+    "tooltip.widget.histogramBins": "Numero di intervalli uguali in cui raggruppare i valori.",
+    "tooltip.widget.histogramColor": "Colore usato per le barre dell'istogramma.",
+    "tooltip.widget.histogramBorderColor": "Colore del bordo di ogni bin; il bianco predefinito lo rende invisibile sullo sfondo chiaro.",
+    "tooltip.widget.histogramBorderWidth": "Spessore del bordo dei bin dell'istogramma.",
     "tooltip.widget.barXSource": "Array con le posizioni X delle barre; deve avere la stessa lunghezza dell'array Y.",
     "tooltip.widget.barYSource": "Array con le altezze Y delle barre; deve avere la stessa lunghezza dell'array X.",
     "tooltip.widget.barColor": "Colore usato per tutte le barre.",
@@ -1075,6 +1140,7 @@ window.STGraphXI18nBundles = {
     "tooltip.menu.insert.ellipse": "Inserisce una nuova variabile algebrica.",
     "tooltip.menu.insert.led": "Inserisce un widget LED per visualizzare un valore booleano.",
     "tooltip.menu.insert.matrix": "Inserisce un widget per visualizzare una matrice.",
+    "tooltip.menu.insert.network": "Inserisce un widget per visualizzare una rete da una matrice di adiacenza.",
     "tooltip.menu.insert.rect": "Inserisce una nuova variabile di stato.",
     "tooltip.menu.insert.select": "Inserisce un widget selettore per guidare input e parametri con etichette testuali.",
     "tooltip.menu.insert.slider": "Inserisce un widget slider per guidare input e parametri.",
@@ -1092,7 +1158,9 @@ window.STGraphXI18nBundles = {
     "tooltip.menu.run.functionalLoops": "Analizza qualitativamente i loop funzionali del grafo, senza eseguire una simulazione.",
     "tooltip.menu.run.watch": "Apre lo strumento di watch e breakpoint per il debugging del modello.",
     "tooltip.menu.tools": "Strumenti per analizzare il comportamento del modello.",
+    "tooltip.menu.tools.functionalLoops": "Analizza qualitativamente i loop funzionali del grafo, senza eseguire una simulazione.",
     "tooltip.menu.tools.sensitivity": "Varia un input o parametro alla volta e misura il valore finale di un output.",
+    "tooltip.menu.tools.scenarios": "Salva e richiama configurazioni di parametri e input ambientali.",
     "tooltip.menu.view": "Controlli di visualizzazione, zoom e griglia.",
     "tooltip.menu.view.fit": "Adatta zoom e vista al contenuto attuale di grafo e widget.",
     "tooltip.menu.view.gridStep": "Imposta la distanza tra le linee della griglia.",
@@ -1148,11 +1216,11 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.addMapping": "Aggiunge una corrispondenza tra un valore numerico e un testo.",
     "tooltip.widget.addOption": "Aggiunge un'opzione selezionabile.",
     "tooltip.widget.addPair": "Aggiunge una nuova coppia di serie X-Y.",
-    "tooltip.widget.axisXMax": "Limite superiore dell'asse X. Lascia vuoto per calcolarlo automaticamente.",
-    "tooltip.widget.axisXMin": "Limite inferiore dell'asse X. Lascia vuoto per calcolarlo automaticamente.",
+    "tooltip.widget.axisXMax": "Limite superiore dell'asse X. Inserisci un numero oppure una variabile scalare, ad esempio bordi[1]; lascia vuoto per calcolarlo automaticamente.",
+    "tooltip.widget.axisXMin": "Limite inferiore dell'asse X. Inserisci un numero oppure una variabile scalare, ad esempio bordi[0]; lascia vuoto per calcolarlo automaticamente.",
     "tooltip.widget.axisXLabel": "Testo visualizzato sotto l'asse X. Lascia vuoto per non mostrare un'etichetta.",
-    "tooltip.widget.axisYMax": "Limite superiore dell'asse Y. Lascia vuoto per calcolarlo automaticamente.",
-    "tooltip.widget.axisYMin": "Limite inferiore dell'asse Y. Lascia vuoto per calcolarlo automaticamente.",
+    "tooltip.widget.axisYMax": "Limite superiore dell'asse Y. Inserisci un numero oppure una variabile scalare, ad esempio bordi[1]; lascia vuoto per calcolarlo automaticamente.",
+    "tooltip.widget.axisYMin": "Limite inferiore dell'asse Y. Inserisci un numero oppure una variabile scalare, ad esempio bordi[0]; lascia vuoto per calcolarlo automaticamente.",
     "tooltip.widget.axisYLabel": "Testo visualizzato accanto all'asse Y. Lascia vuoto per non mostrare un'etichetta.",
     "tooltip.widget.visualizedLabel": "Nome mostrato nella legenda per questa coppia. Lascia vuoto per usare il nome automatico.",
     "tooltip.widget.binaryFalseLabel": "Testo sovrapposto al widget quando il valore booleano e 0 o falso. Lascia vuoto per non mostrare testo.",
@@ -1166,6 +1234,11 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.inputSource": "Nodo di input controllato da questo widget. Un nodo puo essere associato a un solo widget di input.",
     "tooltip.widget.legendPosition": "Posizione della legenda del grafico, oppure nessuna legenda.",
     "tooltip.widget.lineColor": "Colore usato per disegnare la linea della serie.",
+    "tooltip.widget.lineAlpha": "Trasparenza della linea: 0 e completamente trasparente, 1 e opaca.",
+    "tooltip.widget.lineActive": "Mostra o nasconde le linee della serie.",
+    "tooltip.widget.lineProperties": "Apre le proprietà di stile della linea.",
+    "tooltip.widget.pointActive": "Mostra o nasconde i punti della serie.",
+    "tooltip.widget.pointProperties": "Apre le proprietà di stile dei punti.",
     "tooltip.widget.lineStyle": "Tipo di tratto della linea; scegli 'No linea' per visualizzare solo i punti.",
     "tooltip.widget.lineWidth": "Spessore della linea della serie, in pixel.",
     "tooltip.widget.mappingText": "Testo da visualizzare quando il nodo ha il valore indicato.",
@@ -1187,7 +1260,19 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.moveDown": "Sposta questa colonna una posizione verso destra.",
     "tooltip.widget.moveUp": "Sposta questa colonna una posizione verso sinistra.",
     "tooltip.widget.outputSource": "Nodo di output visualizzato dal widget.",
+    "tooltip.widget.networkSource": "Matrice quadrata di adiacenza: un valore maggiore di zero crea un link diretto e ne determina lo spessore.",
+    "tooltip.widget.networkLayout": "Dispone i nodi secondo il layout scelto.",
+    "tooltip.widget.networkScaleNodes": "Rende il raggio di ogni nodo proporzionale al numero di link entranti.",
+    "tooltip.widget.networkShowLabels": "Mostra o nasconde gli indici dei nodi nella rete.",
+    "tooltip.widget.networkNodeRadius": "Raggio di partenza dei nodi, in pixel.",
+    "tooltip.widget.networkLinkWidth": "Spessore minimo dei link, in pixel; il peso della matrice viene aggiunto in proporzione.",
+    "tooltip.widget.networkLinkColor": "Colore dei link diretti.",
+    "tooltip.widget.networkLinkAlpha": "Trasparenza dei link: 0 è invisibile, 1 è opaco.",
+    "tooltip.widget.networkNodeFill": "Colore di riempimento dei nodi.",
+    "tooltip.widget.networkNodeAlpha": "Trasparenza di riempimento e bordo dei nodi: 0 è invisibile, 1 è opaco.",
+    "tooltip.widget.networkNodeStroke": "Colore del bordo dei nodi.",
     "tooltip.widget.pointColor": "Colore usato per disegnare i punti della serie.",
+    "tooltip.widget.pointAlpha": "Trasparenza dei punti: 0 e completamente trasparente, 1 e opaca.",
     "tooltip.widget.pointSize": "Dimensione dei punti della serie, in pixel.",
     "tooltip.widget.removeColumn": "Elimina questa colonna dalla tabella.",
     "tooltip.widget.removeMapping": "Rimuove questa corrispondenza testo-valore.",
@@ -1198,6 +1283,7 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.selectPair": "Seleziona questa coppia per configurarne sorgenti e stile.",
     "tooltip.widget.seriesPoints": "Sceglie se mostrare tutti i punti, solo l'ultimo o nessun punto della serie.",
     "tooltip.widget.showGrid": "Mostra le linee della griglia nel grafico.",
+    "tooltip.widget.showAxes": "Mostra bordo, assi, tacche e valori numerici del grafico.",
     "tooltip.widget.showHistory": "Conserva una riga per ogni istante dell'esecuzione.",
     "tooltip.widget.showInstantProfile": "Traccia, a ogni istante, il profilo dei valori non scalari della serie selezionata.",
     "tooltip.widget.showTimeSeries": "Accumula i valori della serie nel tempo durante l'esecuzione.",
@@ -1435,6 +1521,7 @@ window.STGraphXI18nBundles = {
     "context.bg.newEllipse": "Algebraic variable",
     "context.bg.newLedWidget": "LED",
     "context.bg.newMatrixWidget": "Matrix",
+    "context.bg.newNetworkWidget": "Network",
     "context.bg.newRect": "State variable",
     "context.bg.newSelectWidget": "Selector",
     "context.bg.newSliderWidget": "Slider",
@@ -1509,6 +1596,7 @@ window.STGraphXI18nBundles = {
     "menu.insert.group.outputWidgets": "Output widgets",
     "menu.insert.ledWidget": "LED",
     "menu.insert.matrixWidget": "Matrix",
+    "menu.insert.networkWidget": "Network",
     "menu.insert.qualitativeGraph": "Qualitative Graph Building...",
     "menu.insert.rect": "State variable",
     "menu.insert.selectWidget": "Selector",
@@ -1519,6 +1607,7 @@ window.STGraphXI18nBundles = {
     "menu.insert.textWidget": "Text output",
     "menu.insert.xyChartWidget": "X-Y chart",
     "menu.insert.barPlotWidget": "Bar plot",
+    "menu.insert.histogramWidget": "Histogram",
     "menu.run": "Run",
     "menu.run.analyze": "Analyze model...",
     "menu.run.execute": "Full",
@@ -1529,7 +1618,9 @@ window.STGraphXI18nBundles = {
     "menu.run.timedToggle": "Timed",
     "menu.run.watch": "Watch / breakpoint",
     "menu.tools": "Tools",
+    "menu.tools.functionalLoops": "Run Functional Loop Diagram",
     "menu.tools.sensitivity": "Sensitivity analysis...",
+    "menu.tools.scenarios": "Scenario manager...",
     "menu.time": "t = {time}",
     "menu.view": "View",
     "menu.view.dashboard": "Dashboard...",
@@ -1576,6 +1667,10 @@ window.STGraphXI18nBundles = {
     "sensitivity.samples": "Samples",
     "sensitivity.choose": "Select...",
     "sensitivity.run": "Run analysis",
+    "sensitivity.export": "Download CSV",
+    "sensitivity.exported": "Sensitivity-analysis CSV downloaded.",
+    "sensitivity.exportImage": "Download image",
+    "sensitivity.exportedImage": "Chart image downloaded.",
     "sensitivity.running": "Analysis running...",
     "sensitivity.empty": "Select an input, output, and range, then run the analysis.",
     "sensitivity.results.input": "Value of {name}",
@@ -1587,6 +1682,16 @@ window.STGraphXI18nBundles = {
     "sensitivity.error.preparation": "The model could not be prepared for analysis.",
     "sensitivity.error.running": "Stop the timed execution first.",
     "sensitivity.error.nonNumeric": "Non-numeric output",
+    "sensitivity.chart.aria": "Sensitivity chart: {output} by {input}",
+    "scenarios.title": "Scenario manager",
+    "scenarios.saveCurrent": "Save current configuration",
+    "scenarios.empty": "No saved scenarios.",
+    "scenarios.apply": "Apply",
+    "scenarios.edit": "Edit",
+    "scenarios.duplicate": "Duplicate",
+    "scenarios.editorTitle": "Scenario configuration",
+    "scenarios.name": "Name",
+    "scenarios.namePlaceholder": "Scenario name",
     "functionalLoops.run": "Run analysis",
     "functionalLoops.export": "Export CSV",
     "functionalLoops.maxCycles": "Maximum loop count",
@@ -1726,8 +1831,10 @@ window.STGraphXI18nBundles = {
     "panel.widgetDpad": "D-pad",
     "panel.widgetChart": "X-Y chart",
     "panel.widgetBarPlot": "Bar plot",
+    "panel.widgetHistogram": "Histogram",
     "panel.widgetLed": "LED",
     "panel.widgetMatrix": "Matrix",
+    "panel.widgetNetwork": "Network",
     "panel.widgetSelect": "Selector",
     "panel.widgetSlider": "Slider",
     "panel.widgetTable": "Table",
@@ -2139,6 +2246,13 @@ window.STGraphXI18nBundles = {
     "widget.buttonValueLabel": "Initial true value",
     "widget.chartTitle": "x-y Chart {id}",
     "widget.barPlotTitle": "Bar plot {id}",
+    "widget.histogramTitle": "Histogram {id}",
+    "widget.histogramEmpty": "Choose a numeric output variable, scalar or array.",
+    "widget.histogramSource": "Values",
+    "widget.histogramBins": "Bins",
+    "widget.histogramColor": "Color",
+    "widget.histogramBorderColor": "Border color",
+    "widget.histogramBorderWidth": "Border width",
     "widget.barPlotHelp": "Choose two parallel arrays: each X[i], Y[i] pair is drawn as a bar.",
     "widget.barPlotArrays": "X and Y arrays",
     "widget.barXSource": "X array",
@@ -2166,6 +2280,11 @@ window.STGraphXI18nBundles = {
     "widget.legendPositionMode.top-left": "Top left",
     "widget.legendPositionMode.top-right": "Top right",
     "widget.lineColor": "Line color",
+    "widget.lineAlpha": "Line alpha",
+    "widget.lineActive": "Lines",
+    "widget.lineProperties": "Line properties",
+    "widget.pointActive": "Points",
+    "widget.pointProperties": "Point properties",
     "widget.lineStyle": "Line",
     "widget.lineStyleMode.dashed": "Dashed",
     "widget.lineStyleMode.dotted": "Dotted",
@@ -2196,6 +2315,28 @@ window.STGraphXI18nBundles = {
     "widget.matrixSurfaceStyle.solid": "Solid",
     "widget.matrixSurfaceStyle.wireframe": "Wireframe",
     "widget.matrixTitle": "Matrix {id}",
+    "widget.networkTitle": "Network {id}",
+    "widget.networkSourceLabel": "Matrix",
+    "widget.networkAppearance": "Appearance",
+    "widget.networkLayout": "Layout",
+    "widget.networkLayout.circular": "Circular",
+    "widget.networkLayout.kamada-kawai": "Kamada–Kawai",
+    "widget.networkLayout.sugiyama": "Sugiyama",
+    "widget.networkLayout.radial": "Radial",
+    "widget.networkLayout.spring": "Spring",
+    "widget.networkScaleNodes": "Size by incoming links",
+    "widget.networkShowLabels": "Show node labels",
+    "widget.networkNodeRadius": "Node size",
+    "widget.networkLinkWidth": "Base link width",
+    "widget.networkLinkColor": "Link color",
+    "widget.networkLinkAlpha": "Link transparency",
+    "widget.networkNodeFill": "Node fill",
+    "widget.networkNodeAlpha": "Node transparency",
+    "widget.networkNodeStroke": "Node border",
+    "widget.networkEmpty": "No matrix available.",
+    "widget.networkInvalid": "The network requires a square matrix with non-negative numeric values only.",
+    "widget.networkZoomIn": "Zoom in",
+    "widget.networkZoomOut": "Zoom out",
     "widget.matrixValueMax": "Max",
     "widget.matrixValueMin": "Min",
     "widget.matrixViewMode": "View",
@@ -2208,6 +2349,7 @@ window.STGraphXI18nBundles = {
     "widget.noPairs": "No pairs",
     "widget.outputOnly": "Output nodes only",
     "widget.pointColor": "Point color",
+    "widget.pointAlpha": "Point alpha",
     "widget.pointSize": "Point size",
     "widget.pointSizeShort": "Size",
     "widget.removeColumn": "Remove column",
@@ -2227,6 +2369,7 @@ window.STGraphXI18nBundles = {
     "widget.seriesPointsMode.last": "Last point",
     "widget.seriesPointsMode.none": "No points",
     "widget.showGrid": "Grid",
+    "widget.showAxes": "Show axes",
     "widget.showHistory": "History series",
     "widget.showInstantProfile": "Instant profile",
     "widget.showTimeSeries": "Time series",
@@ -2351,11 +2494,13 @@ window.STGraphXI18nBundles = {
     "status.widgetDpadCreated": "D-pad widget created.",
     "status.widgetChartCreated": "x-y chart widget created.",
     "status.widgetBarPlotCreated": "Bar plot widget created.",
+    "status.widgetHistogramCreated": "Histogram widget created.",
     "status.widgetCopied": "Widget content copied.",
     "status.widgetCreated": "Table widget created.",
     "status.widgetDeleted": "Widget deleted.",
     "status.widgetLedCreated": "LED widget created.",
     "status.widgetMatrixCreated": "Matrix widget created.",
+    "status.widgetNetworkCreated": "Network widget created.",
     "status.widgetMinimized": "Widget minimized.",
     "status.widgetMoved": "Widget moved.",
     "status.widgetResized": "Widget resized.",
@@ -2414,6 +2559,12 @@ window.STGraphXI18nBundles = {
     "tooltip.menu.insert.dpad": "Inserts an input D-pad: up is 1, right 2, down 3 and left 4; idle is 0.",
     "tooltip.menu.insert.chart": "Inserts an x-y chart widget.",
     "tooltip.menu.insert.barPlot": "Inserts a bar plot widget using two arrays: X and Y.",
+    "tooltip.menu.insert.histogram": "Inserts a histogram for a numeric variable or an array of values.",
+    "tooltip.widget.histogramSource": "Output variable containing the samples to group.",
+    "tooltip.widget.histogramBins": "Number of equal-width intervals used to group values.",
+    "tooltip.widget.histogramColor": "Color used for histogram bars.",
+    "tooltip.widget.histogramBorderColor": "Color of each bin border; the default white is invisible on a light background.",
+    "tooltip.widget.histogramBorderWidth": "Border thickness for histogram bins.",
     "tooltip.widget.barXSource": "Array containing the X positions of the bars; it must have the same length as the Y array.",
     "tooltip.widget.barYSource": "Array containing the Y heights of the bars; it must have the same length as the X array.",
     "tooltip.widget.barColor": "Color used for all bars.",
@@ -2424,6 +2575,7 @@ window.STGraphXI18nBundles = {
     "tooltip.menu.insert.ellipse": "Inserts a new algebraic variable.",
     "tooltip.menu.insert.led": "Inserts an LED widget to display a boolean value.",
     "tooltip.menu.insert.matrix": "Inserts a widget to display a matrix.",
+    "tooltip.menu.insert.network": "Inserts a widget to display a network from an adjacency matrix.",
     "tooltip.menu.insert.rect": "Inserts a new state variable.",
     "tooltip.menu.insert.select": "Inserts a selector widget to drive inputs and parameters with textual labels.",
     "tooltip.menu.insert.slider": "Inserts a slider widget to drive inputs and parameters.",
@@ -2441,7 +2593,9 @@ window.STGraphXI18nBundles = {
     "tooltip.menu.run.functionalLoops": "Qualitatively analyzes the graph's functional loops without running a simulation.",
     "tooltip.menu.run.watch": "Opens the watch and breakpoint tool for model debugging.",
     "tooltip.menu.tools": "Tools for analysing model behaviour.",
+    "tooltip.menu.tools.functionalLoops": "Qualitatively analyzes the graph's functional loops without running a simulation.",
     "tooltip.menu.tools.sensitivity": "Varies one input or parameter at a time and measures an output's final value.",
+    "tooltip.menu.tools.scenarios": "Saves and recalls parameter and environmental-input configurations.",
     "tooltip.menu.view": "View, zoom, and grid controls.",
     "tooltip.menu.view.fit": "Fits zoom and viewport to the current graph and widget content.",
     "tooltip.menu.view.gridStep": "Sets the spacing between grid lines.",
@@ -2497,11 +2651,11 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.addMapping": "Adds a mapping between a numeric value and text.",
     "tooltip.widget.addOption": "Adds a selectable option.",
     "tooltip.widget.addPair": "Adds a new X-Y series pair.",
-    "tooltip.widget.axisXMax": "Upper limit of the X axis. Leave blank to calculate it automatically.",
-    "tooltip.widget.axisXMin": "Lower limit of the X axis. Leave blank to calculate it automatically.",
+    "tooltip.widget.axisXMax": "Upper limit of the X axis. Enter a number or a scalar variable, for example borders[1]; leave blank to calculate it automatically.",
+    "tooltip.widget.axisXMin": "Lower limit of the X axis. Enter a number or a scalar variable, for example borders[0]; leave blank to calculate it automatically.",
     "tooltip.widget.axisXLabel": "Text shown below the X axis. Leave blank to show no label.",
-    "tooltip.widget.axisYMax": "Upper limit of the Y axis. Leave blank to calculate it automatically.",
-    "tooltip.widget.axisYMin": "Lower limit of the Y axis. Leave blank to calculate it automatically.",
+    "tooltip.widget.axisYMax": "Upper limit of the Y axis. Enter a number or a scalar variable, for example borders[1]; leave blank to calculate it automatically.",
+    "tooltip.widget.axisYMin": "Lower limit of the Y axis. Enter a number or a scalar variable, for example borders[0]; leave blank to calculate it automatically.",
     "tooltip.widget.axisYLabel": "Text shown beside the Y axis. Leave blank to show no label.",
     "tooltip.widget.visualizedLabel": "Name shown in the legend for this pair. Leave blank to use the automatic name.",
     "tooltip.widget.binaryFalseLabel": "Text overlaid on the widget when the Boolean value is 0 or false. Leave blank to show no text.",
@@ -2515,6 +2669,11 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.inputSource": "Input node controlled by this widget. A node can be associated with one input widget only.",
     "tooltip.widget.legendPosition": "Chart legend position, or no legend.",
     "tooltip.widget.lineColor": "Color used to draw the series line.",
+    "tooltip.widget.lineAlpha": "Line transparency: 0 is fully transparent and 1 is opaque.",
+    "tooltip.widget.lineActive": "Shows or hides the series lines.",
+    "tooltip.widget.lineProperties": "Opens the line style properties.",
+    "tooltip.widget.pointActive": "Shows or hides the series points.",
+    "tooltip.widget.pointProperties": "Opens the point style properties.",
     "tooltip.widget.lineStyle": "Line pattern; select 'No line' to show points only.",
     "tooltip.widget.lineWidth": "Series line width, in pixels.",
     "tooltip.widget.mappingText": "Text displayed when the node has the specified value.",
@@ -2536,7 +2695,19 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.moveDown": "Moves this column one position to the right.",
     "tooltip.widget.moveUp": "Moves this column one position to the left.",
     "tooltip.widget.outputSource": "Output node displayed by this widget.",
+    "tooltip.widget.networkSource": "Square adjacency matrix: a value greater than zero creates a directed link and sets its thickness.",
+    "tooltip.widget.networkLayout": "Arranges nodes using the selected layout.",
+    "tooltip.widget.networkScaleNodes": "Makes each node radius proportional to its incoming-link count.",
+    "tooltip.widget.networkShowLabels": "Shows or hides node indices in the network.",
+    "tooltip.widget.networkNodeRadius": "Starting node radius in pixels.",
+    "tooltip.widget.networkLinkWidth": "Minimum link width in pixels; matrix weights add proportional thickness.",
+    "tooltip.widget.networkLinkColor": "Color of directed links.",
+    "tooltip.widget.networkLinkAlpha": "Link transparency: 0 is invisible and 1 is opaque.",
+    "tooltip.widget.networkNodeFill": "Node fill color.",
+    "tooltip.widget.networkNodeAlpha": "Node fill and border transparency: 0 is invisible and 1 is opaque.",
+    "tooltip.widget.networkNodeStroke": "Node border color.",
     "tooltip.widget.pointColor": "Color used to draw the series points.",
+    "tooltip.widget.pointAlpha": "Point transparency: 0 is fully transparent and 1 is opaque.",
     "tooltip.widget.pointSize": "Size of the series points, in pixels.",
     "tooltip.widget.removeColumn": "Removes this column from the table.",
     "tooltip.widget.removeMapping": "Removes this text-value mapping.",
@@ -2547,6 +2718,7 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.selectPair": "Selects this pair to configure its sources and style.",
     "tooltip.widget.seriesPoints": "Chooses whether to show all points, the last point only, or no series points.",
     "tooltip.widget.showGrid": "Shows grid lines in the chart.",
+    "tooltip.widget.showAxes": "Shows the chart frame, axes, ticks, and numeric values.",
     "tooltip.widget.showHistory": "Keeps one row for every execution instant.",
     "tooltip.widget.showInstantProfile": "Draws, at each instant, the profile of the selected series non-scalar values.",
     "tooltip.widget.showTimeSeries": "Accumulates the series values over time during execution.",
@@ -5528,9 +5700,10 @@ window.STGraphXI18nBundles = {
           throw new ReferenceError(`${node.name} is not defined`);
         }
         if (node.name === "array" && node.args.length >= 2) {
-          node.args.slice(0, -1).forEach((arg) => validateAstReferences(arg, knownNames));
+          const axisNodes = arrayAxisNodes(node);
+          axisNodes.forEach((arg) => validateAstReferences(arg, knownNames));
           const localKnownNames = new Set(knownNames);
-          node.args.slice(0, -1).forEach((_, index) => {
+          axisNodes.forEach((_, index) => {
             localKnownNames.add(`$${index}`);
             localKnownNames.add(`$i${index}`);
           });
@@ -5554,6 +5727,15 @@ window.STGraphXI18nBundles = {
       default:
         return;
     }
+  }
+
+  function arrayAxisNodes(node) {
+    const axes = node.args.slice(0, -1);
+    const legacyAxes = axes.length === 1
+      && axes[0]?.type === "array"
+      && axes[0].elements.length > 1
+      && axes[0].elements.every((element) => element?.type === "identifier");
+    return legacyAxes ? axes[0].elements : axes;
   }
 
   function evaluateAstWithLocalSelf(compiled, baseScope, hooks = null) {
@@ -6533,7 +6715,7 @@ window.STGraphXI18nBundles = {
           if (node.args.length < 2) {
             throw new Error("array expects at least one axis and an expression");
           }
-          const axes = node.args.slice(0, -1).map((axisNode, idx) => {
+          const axes = arrayAxisNodes(node).map((axisNode, idx) => {
             const axisValue = evaluateAstNode(axisNode, scope, hooks);
             if (Array.isArray(axisValue)) {
               if (axisValue.some((value) => Array.isArray(value))) {
@@ -7943,6 +8125,7 @@ window.STGraphXI18nBundles = {
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 (function initRuntimeCore(global) {
@@ -7963,6 +8146,8 @@ window.STGraphXI18nBundles = {
       isStateNode,
       getModelNodeById,
       isSubmodelNode,
+      isNetLogoPath,
+      getNetLogoSource,
       normalizeSubmodelPath,
       normalizeReadDataPath,
       parseModelPropertyStoredValue,
@@ -8374,6 +8559,7 @@ window.STGraphXI18nBundles = {
       (model?.nodes || []).forEach((node) => {
         node.__runtimeSubmodel = null;
         node.__runtimeSubmodelPath = "";
+        node.__runtimeNetLogo = null;
       });
     }
 
@@ -8532,6 +8718,24 @@ window.STGraphXI18nBundles = {
         const normalizedPath = normalizeSubmodelPath(runtimeNode.modelPath);
         if (!normalizedPath) {
           return { ok: false, reason: "runtime", message: "missing submodel path" };
+        }
+        if (typeof isNetLogoPath === "function" && isNetLogoPath(normalizedPath)) {
+          try {
+            const source = typeof getNetLogoSource === "function" ? getNetLogoSource(normalizedPath) : "";
+            if (!source) return { ok: false, reason: "runtime", message: "NetLogo model is not loaded" };
+            if (!runtimeNode.__runtimeNetLogo) {
+              runtimeNode.__runtimeNetLogo = globalThis.DSGraphNetLogoWeb.createRuntime(source);
+            }
+            const runtime = runtimeNode.__runtimeNetLogo;
+            const inputOverrides = buildSubmodelInputOverrides(model, runtimeNode, context);
+            const outputs = options.applyResults === false
+              ? (runtime.lastOutputs || {})
+              : globalThis.DSGraphNetLogoWeb.runStep(runtime, Object.fromEntries(inputOverrides));
+            runtime.lastOutputs = outputs;
+            return { ok: true, kind: "object", value: outputs };
+          } catch (err) {
+            return { ok: false, reason: "runtime", message: String(err?.message || "NetLogo runtime") };
+          }
         }
         if (!getSubmodelTemplate(normalizedPath)) {
           return { ok: false, reason: "runtime", message: "submodel is not loaded" };
@@ -11047,6 +11251,8 @@ window.STGraphXI18nBundles = {
         ? Number(widget.tableDecimalDigits)
         : null,
       tableScrolling: widget?.tableScrolling === "first" ? "first" : "last",
+      xMin: widget?.xMin ?? null, xMax: widget?.xMax ?? null, yMin: widget?.yMin ?? null, yMax: widget?.yMax ?? null,
+      showAxes: widget?.showAxes !== false,
       tableColumnOptions: Object.fromEntries(Object.entries(widget?.tableColumnOptions || {}).map(([name, options]) => [String(name), {
         label: String(options?.label ?? "").trim(),
         align: ["left", "center", "right"].includes(String(options?.align ?? "")) ? String(options.align) : "",
@@ -11104,11 +11310,14 @@ window.STGraphXI18nBundles = {
           showTimeSeries: pair?.showTimeSeries !== false,
           showInstantProfile: pair?.showInstantProfile === true || pair?.seriesMode === "instant",
           color: /^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : "#2d7ff9",
+          pointColor: /^#[0-9a-fA-F]{6}$/.test(String(pair?.pointColor ?? "")) ? String(pair.pointColor) : (/^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : "#2d7ff9"),
           showLine: pair?.showLine !== false,
           lineWidth: Number.isFinite(Number(pair?.lineWidth)) ? clamp(Number(pair.lineWidth), 1, 8) : 2,
+          lineAlpha: Number.isFinite(Number(pair?.lineAlpha)) ? clamp(Number(pair.lineAlpha), 0, 1) : 1,
           lineStyle: String(pair?.lineStyle || "solid"),
           pointMode: String(pair?.pointMode || "last"),
-          pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 1, 10) : 2,
+          pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 0.1, 10) : 2,
+          pointAlpha: Number.isFinite(Number(pair?.pointAlpha)) ? clamp(Number(pair.pointAlpha), 0, 1) : 1,
           points: [],
         }))
         : [],
@@ -11236,13 +11445,14 @@ window.STGraphXI18nBundles = {
     if (widget.type === "slider" || widget.type === "button" || widget.type === "dpad" || widget.type === "select") {
       return widget.source || t("text.unnamed");
     }
-    if (widget.type === "text" || widget.type === "led" || widget.type === "matrix") {
+    if (widget.type === "text" || widget.type === "led" || widget.type === "matrix" || widget.type === "histogram") {
       return widget.source || t("text.unnamed");
     }
     return {
       table: t("menu.insert.tableWidget"),
       xychart: t("menu.insert.xyChartWidget"),
       barplot: t("menu.insert.barPlotWidget"),
+      histogram: t("menu.insert.histogramWidget"),
       matrix: t("menu.insert.matrixWidget"),
       text: t("menu.insert.textWidget"),
       led: t("menu.insert.ledWidget"),
@@ -11269,7 +11479,7 @@ window.STGraphXI18nBundles = {
     }
   }
 
-  function drawSimpleXYChart(canvas, pairs, execution, fontSize = 11) {
+  function drawSimpleXYChart(canvas, pairs, execution, fontSize = 11, options = {}) {
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       return;
@@ -11280,9 +11490,8 @@ window.STGraphXI18nBundles = {
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = "#d7e1eb";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+    const showAxes = options.showAxes !== false;
+    if (showAxes) { ctx.strokeStyle = "#d7e1eb"; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1); }
 
     const series = pairs
       .map((pair) => ({
@@ -11308,6 +11517,10 @@ window.STGraphXI18nBundles = {
         maxY = Math.max(maxY, pt.y);
       });
     });
+    const limit = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+    const xMin = limit(options.xMin); const xMax = limit(options.xMax); const yMin = limit(options.yMin); const yMax = limit(options.yMax);
+    if ((xMin ?? minX) < (xMax ?? maxX)) { minX = xMin ?? minX; maxX = xMax ?? maxX; }
+    if ((yMin ?? minY) < (yMax ?? maxY)) { minY = yMin ?? minY; maxY = yMax ?? maxY; }
     if (minX === maxX) {
       minX -= 1;
       maxX += 1;
@@ -11316,24 +11529,19 @@ window.STGraphXI18nBundles = {
       minY -= 1;
       maxY += 1;
     }
-    const pad = 18;
+    const pad = showAxes ? 18 : 8;
     const sx = (width - pad * 2) / (maxX - minX);
     const sy = (height - pad * 2) / (maxY - minY);
     const chartHitTargets = [];
 
-    ctx.strokeStyle = "#9fb0c0";
-    ctx.beginPath();
-    ctx.moveTo(pad, height - pad);
-    ctx.lineTo(width - pad, height - pad);
-    ctx.moveTo(pad, pad);
-    ctx.lineTo(pad, height - pad);
-    ctx.stroke();
+    if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.beginPath(); ctx.moveTo(pad, height - pad); ctx.lineTo(width - pad, height - pad); ctx.moveTo(pad, pad); ctx.lineTo(pad, height - pad); ctx.stroke(); }
 
     series.forEach((pair) => {
       ctx.strokeStyle = pair.color || "#2d7ff9";
       ctx.lineWidth = pair.lineWidth || 2;
       ctx.setLineDash(chartLineDash(pair.lineStyle));
       if (pair.showLine !== false) {
+        ctx.save(); ctx.globalAlpha = pair.lineAlpha == null ? 1 : pair.lineAlpha;
         ctx.beginPath();
         pair.points.forEach((pt, idx) => {
           const x = pad + (pt.x - minX) * sx;
@@ -11345,6 +11553,7 @@ window.STGraphXI18nBundles = {
           }
         });
         ctx.stroke();
+        ctx.restore();
         for (let index = 1; index < pair.points.length; index += 1) {
           const start = pair.points[index - 1];
           const end = pair.points[index];
@@ -11359,6 +11568,7 @@ window.STGraphXI18nBundles = {
       ctx.setLineDash([]);
       const pointMode = String(pair.pointMode || "last").toLowerCase();
       if (pointMode !== "none") {
+        ctx.save(); ctx.globalAlpha = pair.pointAlpha == null ? 1 : pair.pointAlpha;
         const pointsToDraw = pointMode === "all"
           ? pair.points
           : [pair.points[pair.points.length - 1]].filter(Boolean);
@@ -11366,20 +11576,22 @@ window.STGraphXI18nBundles = {
           const x = pad + (pt.x - minX) * sx;
           const y = height - pad - (pt.y - minY) * sy;
           chartHitTargets.push({ kind: "point", x, y, radius: Math.max(7, (pair.pointSize || 2) + 4), value: pt });
-          ctx.fillStyle = pair.color || "#2d7ff9";
+          ctx.fillStyle = pair.pointColor || pair.color || "#2d7ff9";
           ctx.beginPath();
           ctx.arc(x, y, pair.pointSize || 2, 0, Math.PI * 2);
           ctx.fill();
         });
+        ctx.restore();
       }
     });
 
-    ctx.fillStyle = "#506070";
+    if (showAxes) { ctx.fillStyle = "#506070";
     ctx.font = `${Math.max(8, fontSize)}px sans-serif`;
     ctx.fillText(formatNumberValue(execution, minX), pad, height - 4);
     ctx.fillText(formatNumberValue(execution, maxX), width - pad - 24, height - 4);
     ctx.fillText(formatNumberValue(execution, maxY), 4, pad + 4);
     ctx.fillText(formatNumberValue(execution, minY), 4, height - pad);
+    }
 
     const visibleLegend = series
       .map((pair, idx) => ({
@@ -11428,19 +11640,22 @@ window.STGraphXI18nBundles = {
     }
   }
 
-  function drawSimpleBarPlot(canvas, pairs, execution, fontSize) {
+  function drawSimpleBarPlot(canvas, pairs, execution, fontSize, options = {}) {
     const ctx = canvas.getContext("2d");
     canvas.__dsgraphChartHitTest = () => "";
     const bars = pairs.flatMap((pair, index) => (pair.points || []).map((point) => ({ x: Number(point.x), y: Number(point.y), color: pair.color || ["#2d7ff9", "#e67e22", "#20a464"][index % 3] }))).filter((bar) => Number.isFinite(bar.x) && Number.isFinite(bar.y));
     if (!ctx || !bars.length) return;
-    const width = canvas.width; const height = canvas.height; const pad = 22;
+    const width = canvas.width; const height = canvas.height; const showAxes = options.showAxes !== false; const pad = showAxes ? 22 : 8;
     let minX = Math.min(...bars.map((bar) => bar.x)); let maxX = Math.max(...bars.map((bar) => bar.x));
     let minY = Math.min(0, ...bars.map((bar) => bar.y)); let maxY = Math.max(0, ...bars.map((bar) => bar.y));
+    const limit = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+    const xMin = limit(options.xMin); const xMax = limit(options.xMax); const yMin = limit(options.yMin); const yMax = limit(options.yMax);
+    if ((xMin ?? minX) < (xMax ?? maxX)) { minX = xMin ?? minX; maxX = xMax ?? maxX; }
+    if ((yMin ?? minY) < (yMax ?? maxY)) { minY = yMin ?? minY; maxY = yMax ?? maxY; }
     if (minX === maxX) { minX -= 1; maxX += 1; } if (minY === maxY) { minY -= 1; maxY += 1; }
     const sx = (value) => pad + (value - minX) / (maxX - minX) * (width - pad * 2);
     const sy = (value) => height - pad - (value - minY) / (maxY - minY) * (height - pad * 2);
-    ctx.strokeStyle = "#9fb0c0"; ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
-    const zeroY = sy(0); ctx.beginPath(); ctx.moveTo(pad, zeroY); ctx.lineTo(width - pad, zeroY); ctx.stroke();
+    const zeroY = sy(0); if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2); ctx.beginPath(); ctx.moveTo(pad, zeroY); ctx.lineTo(width - pad, zeroY); ctx.stroke(); }
     const barWidth = Math.max(2, (width - pad * 2) / Math.max(1, bars.length) * 0.75);
     const chartHitTargets = [];
     bars.forEach((bar) => {
@@ -11448,11 +11663,34 @@ window.STGraphXI18nBundles = {
       ctx.fillStyle = bar.color; ctx.fillRect(left, top, barWidth, barHeight);
       chartHitTargets.push({ left, top, width: barWidth, height: barHeight, value: bar.y });
     });
-    ctx.fillStyle = "#506070"; ctx.font = `${Math.max(8, fontSize)}px sans-serif`; ctx.fillText(formatNumberValue(execution, minX), pad, height - 4); ctx.fillText(formatNumberValue(execution, maxX), width - pad - 24, height - 4);
+    if (showAxes) { ctx.fillStyle = "#506070"; ctx.font = `${Math.max(8, fontSize)}px sans-serif`; ctx.fillText(formatNumberValue(execution, minX), pad, height - 4); ctx.fillText(formatNumberValue(execution, maxX), width - pad - 24, height - 4); }
     canvas.__dsgraphChartHitTest = (x, y) => {
       const target = chartHitTargets.find((bar) => x >= bar.left && x <= bar.left + bar.width && y >= bar.top && y <= bar.top + bar.height);
       return target ? formatNumberValue(execution, target.value) : "";
     };
+  }
+
+  function drawSimpleHistogram(canvas, values, execution, fontSize, options = {}) {
+    const ctx = canvas.getContext("2d");
+    canvas.__dsgraphChartHitTest = () => "";
+    if (!ctx || !values.length) return;
+    const explicit = (value) => value != null && String(value).trim() !== "" && Number.isFinite(Number(value));
+    let min = explicit(options.xMin) ? Number(options.xMin) : Math.min(...values);
+    let max = explicit(options.xMax) ? Number(options.xMax) : Math.max(...values);
+    if (min === max) { min -= 0.5; max += 0.5; } if (max < min) [min, max] = [max, min];
+    const count = Math.min(200, Math.max(1, Math.round(Number(options.histogramBins) || 20)));
+    const step = (max - min) / count;
+    const bins = Array.from({ length: count }, (_, index) => ({ x0: min + index * step, x1: min + (index + 1) * step, count: 0 }));
+    values.forEach((value) => { if (value >= min && value <= max) bins[Math.min(count - 1, Math.floor((value - min) / step))].count += 1; });
+    const width = canvas.width; const height = canvas.height; const showAxes = options.showAxes !== false; const pad = showAxes ? 22 : 8;
+    const maxCount = Math.max(1, ...bins.map((bin) => bin.count));
+    const sx = (value) => pad + (value - min) / (max - min) * (width - pad * 2);
+    const sy = (value) => height - pad - value / maxCount * (height - pad * 2);
+    if (options.showGrid !== false) { ctx.strokeStyle = "#e1e8ef"; for (let i = 1; i < 5; i += 1) { const y = pad + (height - pad * 2) * i / 5; ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke(); } }
+    const targets = [];
+    bins.forEach((bin) => { const left = sx(bin.x0); const barWidth = Math.max(1, sx(bin.x1) - left - 1); const top = sy(bin.count); const barHeight = height - pad - top; ctx.fillStyle = options.histogramColor || "#2d7ff9"; ctx.fillRect(left, top, barWidth, barHeight); if (Number(options.histogramBorderWidth) > 0) { ctx.strokeStyle = options.histogramBorderColor || "#ffffff"; ctx.lineWidth = Number(options.histogramBorderWidth); ctx.strokeRect(left, top, barWidth, barHeight); } targets.push({ left, top, width: barWidth, height: barHeight, bin }); });
+    if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2); ctx.fillStyle = "#506070"; ctx.font = `${Math.max(8, fontSize)}px sans-serif`; ctx.fillText(formatNumberValue(execution, min), pad, height - 4); ctx.fillText(formatNumberValue(execution, max), width - pad - 24, height - 4); }
+    canvas.__dsgraphChartHitTest = (x, y) => { const target = targets.find((bin) => x >= bin.left && x <= bin.left + bin.width && y >= bin.top && y <= bin.top + bin.height); return target ? `${formatNumberValue(execution, target.bin.x0)}–${formatNumberValue(execution, target.bin.x1)}: ${formatNumberValue(execution, target.bin.count)}` : ""; };
   }
 
   function installChartValueTooltip(canvas, canvasWrap) {
@@ -13706,7 +13944,16 @@ window.STGraphXI18nBundles = {
         canvas.style.display = "block";
         canvas.width = Math.max(160, Math.floor(widget.width * this._zoom - 24));
         canvas.height = Math.max(120, Math.floor(widget.height * this._zoom - 54));
-        drawSimpleXYChart(canvas, widgetState?.pairs || widget.xyPairs || [], execution, widget.fontSize);
+        const resolveLimit = (value) => {
+          if (Number.isFinite(Number(value))) return Number(value);
+          const match = String(value ?? "").trim().match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+          if (!match) return null;
+          const source = nodeMap.get(match[1])?.computedValue;
+          const selected = match[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+          return Number.isFinite(Number(selected)) ? Number(selected) : null;
+        };
+        const chartOptions = { ...widget, xMin: resolveLimit(widget.xMin), xMax: resolveLimit(widget.xMax), yMin: resolveLimit(widget.yMin), yMax: resolveLimit(widget.yMax) };
+        drawSimpleXYChart(canvas, widgetState?.pairs || widget.xyPairs || [], execution, widget.fontSize, chartOptions);
         canvasWrap.appendChild(canvas);
         installChartValueTooltip(canvas, canvasWrap);
         body.appendChild(canvasWrap);
@@ -13726,7 +13973,38 @@ window.STGraphXI18nBundles = {
         canvas.style.display = "block";
         canvas.width = Math.max(160, Math.floor(widget.width * this._zoom - 24));
         canvas.height = Math.max(120, Math.floor(widget.height * this._zoom - 54));
-        drawSimpleBarPlot(canvas, pairs, execution, widget.fontSize);
+        const resolveLimit = (value) => {
+          if (Number.isFinite(Number(value))) return Number(value);
+          const match = String(value ?? "").trim().match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+          const source = match ? nodeMap.get(match[1])?.computedValue : undefined;
+          const selected = match?.[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+          return Number.isFinite(Number(selected)) ? Number(selected) : null;
+        };
+        drawSimpleBarPlot(canvas, pairs, execution, widget.fontSize, { ...widget, xMin: resolveLimit(widget.xMin), xMax: resolveLimit(widget.xMax), yMin: resolveLimit(widget.yMin), yMax: resolveLimit(widget.yMax) });
+        canvasWrap.appendChild(canvas);
+        installChartValueTooltip(canvas, canvasWrap);
+        body.appendChild(canvasWrap);
+        return;
+      }
+      if (widget.type === "histogram") {
+        const values = Array.isArray(nodeMap.get(widget.source)?.computedValue)
+          ? nodeMap.get(widget.source).computedValue.flat(Infinity).filter((value) => value != null && String(value).trim() !== "" && Number.isFinite(Number(value))).map(Number)
+          : (Number.isFinite(Number(nodeMap.get(widget.source)?.computedValue)) ? [Number(nodeMap.get(widget.source).computedValue)] : []);
+        const canvasWrap = document.createElement("div");
+        canvasWrap.className = "xy-chart-canvas-wrap";
+        const canvas = document.createElement("canvas");
+        canvas.className = "xy-chart-canvas";
+        canvas.style.display = "block";
+        canvas.width = Math.max(160, Math.floor(widget.width * this._zoom - 24));
+        canvas.height = Math.max(120, Math.floor(widget.height * this._zoom - 54));
+        const resolveLimit = (value) => {
+          if (value != null && String(value).trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+          const match = String(value ?? "").trim().match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+          const source = match ? nodeMap.get(match[1])?.computedValue : undefined;
+          const selected = match?.[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+          return Number.isFinite(Number(selected)) ? Number(selected) : null;
+        };
+        drawSimpleHistogram(canvas, values, execution, widget.fontSize, { ...widget, xMin: resolveLimit(widget.xMin), xMax: resolveLimit(widget.xMax) });
         canvasWrap.appendChild(canvas);
         installChartValueTooltip(canvas, canvasWrap);
         body.appendChild(canvasWrap);

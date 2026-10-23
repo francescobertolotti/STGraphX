@@ -741,9 +741,10 @@
           throw new ReferenceError(`${node.name} is not defined`);
         }
         if (node.name === "array" && node.args.length >= 2) {
-          node.args.slice(0, -1).forEach((arg) => validateAstReferences(arg, knownNames));
+          const axisNodes = arrayAxisNodes(node);
+          axisNodes.forEach((arg) => validateAstReferences(arg, knownNames));
           const localKnownNames = new Set(knownNames);
-          node.args.slice(0, -1).forEach((_, index) => {
+          axisNodes.forEach((_, index) => {
             localKnownNames.add(`$${index}`);
             localKnownNames.add(`$i${index}`);
           });
@@ -767,6 +768,15 @@
       default:
         return;
     }
+  }
+
+  function arrayAxisNodes(node) {
+    const axes = node.args.slice(0, -1);
+    const legacyAxes = axes.length === 1
+      && axes[0]?.type === "array"
+      && axes[0].elements.length > 1
+      && axes[0].elements.every((element) => element?.type === "identifier");
+    return legacyAxes ? axes[0].elements : axes;
   }
 
   function evaluateAstWithLocalSelf(compiled, baseScope, hooks = null) {
@@ -1171,6 +1181,32 @@
     return out;
   }
 
+  function concatenateVectorValues(left, right) {
+    const isVector = (value) => Array.isArray(value) && !value.some((item) => Array.isArray(item));
+    if (isVector(left) && isVector(right)) return [...left, ...right];
+    if (isVector(left) && !Array.isArray(right)) return [...left, right];
+    if (!Array.isArray(left) && isVector(right)) return [left, ...right];
+    throw new Error("# expects a scalar and vector or two vectors");
+  }
+
+  function removeArrayEndValues(countValue, arrayValue, fromStart) {
+    if (!Array.isArray(arrayValue) || arrayValue.some((item) => Array.isArray(item))) {
+      throw new Error("## expects an integer and a vector");
+    }
+    const count = Number(countValue);
+    if (!Number.isInteger(count) || count < 0) {
+      throw new Error("## expects a non-negative integer count");
+    }
+    return fromStart ? arrayValue.slice(count) : arrayValue.slice(0, Math.max(0, arrayValue.length - count));
+  }
+
+  function vectorLength(value) {
+    if (!Array.isArray(value) || value.some((item) => Array.isArray(item))) {
+      throw new Error("@ expects a vector");
+    }
+    return value.length;
+  }
+
   function tokenizeExpression(source) {
     const tokens = [];
     let i = 0;
@@ -1187,12 +1223,12 @@
         i += 3;
         continue;
       }
-      if (["&&", "||", "==", "!=", "<=", ">=", "**"].includes(two)) {
+      if (["&&", "||", "==", "!=", "<=", ">=", "**", "##"].includes(two)) {
         tokens.push({ type: "op", value: two });
         i += 2;
         continue;
       }
-      if ("+-*/%^<>()[],!:. ".replace(/\s/g, "").includes(ch)) {
+      if ("+-*/%^<>()[],!:.#@ ".replace(/\s/g, "").includes(ch)) {
         tokens.push({ type: "op", value: ch });
         i += 1;
         continue;
@@ -1472,7 +1508,7 @@
 
     function parseUnary() {
       const token = peek();
-      if (token && token.type === "op" && ["+", "-", "!"].includes(token.value)) {
+      if (token && token.type === "op" && ["+", "-", "!", "@"].includes(token.value)) {
         next();
         return { type: "unary", op: token.value, argument: parseUnary() };
       }
@@ -1503,7 +1539,7 @@
     function parseAdditive() {
       let left = parseMultiplicative();
       while (true) {
-        const op = match("+", "-");
+        const op = match("+", "-", "#", "##");
         if (!op) {
           return left;
         }
@@ -1746,7 +1782,7 @@
           if (node.args.length < 2) {
             throw new Error("array expects at least one axis and an expression");
           }
-          const axes = node.args.slice(0, -1).map((axisNode, idx) => {
+          const axes = arrayAxisNodes(node).map((axisNode, idx) => {
             const axisValue = evaluateAstNode(axisNode, scope, hooks);
             if (Array.isArray(axisValue)) {
               if (axisValue.some((value) => Array.isArray(value))) {
@@ -2044,6 +2080,9 @@
         if (node.op === "!") {
           return vectorizedUnaryOperation(value, (item) => !item);
         }
+        if (node.op === "@") {
+          return vectorLength(value);
+        }
         throw new Error(`Unsupported operator ${node.op}`);
       }
       case "binary": {
@@ -2052,6 +2091,12 @@
         switch (node.op) {
           case "+":
             return vectorizedBinaryOperation(left, right, (a, b) => a + b);
+          case "#":
+            return concatenateVectorValues(left, right);
+          case "##":
+            return Array.isArray(left)
+              ? removeArrayEndValues(right, left, false)
+              : removeArrayEndValues(left, right, true);
           case "-":
             return vectorizedBinaryOperation(left, right, (a, b) => a - b);
           case "*":

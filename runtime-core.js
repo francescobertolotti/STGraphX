@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 (function initRuntimeCore(global) {
@@ -23,6 +24,8 @@
       isStateNode,
       getModelNodeById,
       isSubmodelNode,
+      isNetLogoPath,
+      getNetLogoSource,
       normalizeSubmodelPath,
       normalizeReadDataPath,
       parseModelPropertyStoredValue,
@@ -434,6 +437,7 @@
       (model?.nodes || []).forEach((node) => {
         node.__runtimeSubmodel = null;
         node.__runtimeSubmodelPath = "";
+        node.__runtimeNetLogo = null;
       });
     }
 
@@ -592,6 +596,24 @@
         const normalizedPath = normalizeSubmodelPath(runtimeNode.modelPath);
         if (!normalizedPath) {
           return { ok: false, reason: "runtime", message: "missing submodel path" };
+        }
+        if (typeof isNetLogoPath === "function" && isNetLogoPath(normalizedPath)) {
+          try {
+            const source = typeof getNetLogoSource === "function" ? getNetLogoSource(normalizedPath) : "";
+            if (!source) return { ok: false, reason: "runtime", message: "NetLogo model is not loaded" };
+            if (!runtimeNode.__runtimeNetLogo) {
+              runtimeNode.__runtimeNetLogo = globalThis.DSGraphNetLogoWeb.createRuntime(source);
+            }
+            const runtime = runtimeNode.__runtimeNetLogo;
+            const inputOverrides = buildSubmodelInputOverrides(model, runtimeNode, context);
+            const outputs = options.applyResults === false
+              ? (runtime.lastOutputs || {})
+              : globalThis.DSGraphNetLogoWeb.runStep(runtime, Object.fromEntries(inputOverrides));
+            runtime.lastOutputs = outputs;
+            return { ok: true, kind: "object", value: outputs };
+          } catch (err) {
+            return { ok: false, reason: "runtime", message: String(err?.message || "NetLogo runtime") };
+          }
         }
         if (!getSubmodelTemplate(normalizedPath)) {
           return { ok: false, reason: "runtime", message: "submodel is not loaded" };

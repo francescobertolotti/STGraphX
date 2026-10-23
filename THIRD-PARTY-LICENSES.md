@@ -1,4 +1,4 @@
-# STGraphX Third-Party Licenses
+# DSGraph Third-Party Licenses
 
 Luca Mari, versione 20 luglio 2026
 
@@ -40,3 +40,9 @@ Per la redistribuzione di STGraphX:
 - includi sempre il file `LICENSE` del progetto;
 - conserva i riferimenti alle licenze dei pacchetti terzi secondo quanto richiesto dai rispettivi ecosistemi e artefatti di distribuzione;
 - se in futuro il set di dipendenze cambia in modo significativo, aggiorna questo file.
+# NetLogo Web / Tortoise
+
+DSGraph includes the NetLogo Web Tortoise engine and compiler in
+`vendor/netlogo-web/`. These files are Copyright (C) 1999–2013 Uri Wilensky
+and are licensed under GNU GPL version 2 or (at your option) any later version.
+Their source is available from <https://github.com/NetLogo/Tortoise>.

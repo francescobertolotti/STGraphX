@@ -44,9 +44,11 @@ const addSliderWidgetItem = document.getElementById("addSliderWidgetItem");
 const addLedWidgetItem = document.getElementById("addLedWidgetItem");
 const addTextWidgetItem = document.getElementById("addTextWidgetItem");
 const addMatrixWidgetItem = document.getElementById("addMatrixWidgetItem");
+const addNetworkWidgetItem = document.getElementById("addNetworkWidgetItem");
 const addTableWidgetItem = document.getElementById("addTableWidgetItem");
 const addXYChartWidgetItem = document.getElementById("addXYChartWidgetItem");
 const addBarPlotWidgetItem = document.getElementById("addBarPlotWidgetItem");
+const addHistogramWidgetItem = document.getElementById("addHistogramWidgetItem");
 const qualitativeGraphBuilderItem = document.getElementById("qualitativeGraphBuilderItem");
 const fitContentItem = document.getElementById("fitContentItem");
 const zoomInItem = document.getElementById("zoomInItem");
@@ -63,6 +65,7 @@ const runTimedToggleBtn = document.getElementById("runTimedToggleBtn");
 const runResetBtn = document.getElementById("runResetBtn");
 const functionalLoopDiagramBtn = document.getElementById("functionalLoopDiagramBtn");
 const sensitivityAnalysisBtn = document.getElementById("sensitivityAnalysisBtn");
+const scenarioManagerBtn = document.getElementById("scenarioManagerBtn");
 const analyzeModelBtn = document.getElementById("analyzeModelBtn");
 const watchDebuggerBtn = document.getElementById("watchDebuggerBtn");
 const topRunEvalBtn = document.getElementById("topRunEvalBtn");
@@ -376,9 +379,11 @@ const {
   addTextWidget,
   addSliderWidget,
   addMatrixWidget,
+  addNetworkWidget,
   addTableWidget,
   addXYChartWidget,
   addBarPlotWidget,
+  addHistogramWidget,
   getNodeByName,
   getModelNodeById,
   buildNodeNameMap,
@@ -772,6 +777,19 @@ function serializeAutoNullableNumber(value) {
   return Number.isFinite(numeric) ? numeric : "auto";
 }
 
+function parseChartAxisLimit(value) {
+  if (value == null) return null;
+  const text = String(value).trim();
+  if (!text || text.toLowerCase() === "auto") return null;
+  const numeric = Number(text);
+  return Number.isFinite(numeric) ? numeric : text.slice(0, 120);
+}
+
+function serializeChartAxisLimit(value) {
+  const normalized = parseChartAxisLimit(value);
+  return normalized == null ? "auto" : normalized;
+}
+
 function serializeModelClipboardPayload(payload) {
   return `${MODEL_CLIPBOARD_PREFIX}${JSON.stringify({
     type: "stgraphx-model-clipboard",
@@ -911,6 +929,7 @@ const graph = {
   properties: [],
   localFunctions: [],
   externalData: [],
+  scenarios: [],
   nodes: [],
   edges: [],
   textItems: [],
@@ -1029,6 +1048,16 @@ const submodelOrchestrationHelpers = globalThis.STGraphXSubmodelOrchestration?.c
   ui,
   t,
   isSubmodelNode,
+  isNetLogoPath: isNetLogoSubmodelPath,
+  getNetLogoInterface: (modelPath) => {
+    const source = submodelSourceCache.get(normalizeSubmodelPath(modelPath)) || "";
+    const inputs = globalThis.DSGraphNetLogoWeb?.exposedInputs?.(source) || [];
+    return {
+      inputs: inputs.map((entry) => entry.name),
+      outputs: (globalThis.DSGraphNetLogoWeb?.exposedGlobals?.(source) || []).map((entry) => entry.name),
+      inputDetails: Object.fromEntries(inputs.map((entry) => [entry.name, { description: `NetLogo ${entry.type}` }])),
+    };
+  },
   normalizeSubmodelPath,
   loadSubmodelTemplateByPath,
   loadSubmodelInterfaceByPath,
@@ -1055,6 +1084,19 @@ const submodelOrchestrationHelpers = globalThis.STGraphXSubmodelOrchestration?.c
     return { previousActiveTabId };
   },
   afterOpenSubmodelInNewTab(node, checkpoint) {
+    const liveModel = node?.__runtimeSubmodel;
+    if (liveModel) {
+      const liveNodes = new Map((liveModel.nodes || []).map((child) => [Number(child.id), child]));
+      graph.execution.currentTime = liveModel.execution?.currentTime == null ? null : deepClone(liveModel.execution.currentTime);
+      graph.nodes.forEach((child) => {
+        const liveNode = liveNodes.get(Number(child.id));
+        if (!liveNode) return;
+        child.computedValue = deepClone(liveNode.computedValue);
+        child.computedError = String(liveNode.computedError || "");
+        child.pendingStateValue = deepClone(liveNode.pendingStateValue);
+        child.pendingStateError = String(liveNode.pendingStateError || "");
+      });
+    }
     createWorkspaceTabFromCurrentState({
       activate: true,
       meta: {
@@ -1562,10 +1604,13 @@ function widgetMinDimensions(widget) {
       return { width: 120, height: 82 };
     case "matrix":
       return { width: 180, height: 130 };
+    case "network":
+      return { width: 220, height: 160 };
     case "table":
       return { width: 120, height: 96 };
     case "xychart":
     case "barplot":
+    case "histogram":
       return { width: 244, height: 152 };
     default:
       return { width: 160, height: 84 };
@@ -6085,6 +6130,9 @@ function openNodePrimaryEditor(node) {
     return;
   }
   if (isSubmodelNode(node)) {
+    if (isNetLogoSubmodelPath(node.modelPath)) {
+      return;
+    }
     void openSubmodelNodeInNewTab(node);
     return;
   }
@@ -7613,6 +7661,10 @@ function isSubmodelNode(node) {
   return node?.shape === "submodel";
 }
 
+function isNetLogoSubmodelPath(path) {
+  return globalThis.DSGraphNetLogoWeb?.isNetLogoPath?.(path) === true;
+}
+
 function nodeHasIncomingEdges(nodeId) {
   return graph.edges.some((edge) => edge.to === nodeId);
 }
@@ -7727,6 +7779,141 @@ function normalizeExternalDataEntries(entries) {
       type: "csv",
     })).filter((entry) => entry.path)
     : [];
+}
+
+function normalizeScenarios(entries) {
+  return Array.isArray(entries) ? entries.map((entry) => ({
+    id: String(entry?.id || `scenario-${Date.now()}-${Math.random().toString(36).slice(2)}`),
+    name: String(entry?.name ?? "").trim().slice(0, 120),
+    values: Array.isArray(entry?.values) ? entry.values.map((value) => ({
+      name: String(value?.name ?? "").trim(),
+      valueExpression: String(value?.valueExpression ?? ""),
+      externalValueEnabled: Boolean(value?.externalValueEnabled),
+      externalValue: deepClone(value?.externalValue ?? null),
+      widgetValue: deepClone(value?.widgetValue),
+    })).filter((value) => value.name) : [],
+  })).filter((entry) => entry.name) : [];
+}
+
+function scenarioTargetNodes() {
+  const widgetSources = new Set(graph.widgets
+    .filter((widget) => ["slider", "button", "dpad", "select"].includes(widget?.type))
+    .map((widget) => String(widget.source ?? "")).filter(Boolean));
+  return graph.nodes.filter((node) => node.shape === "diamond" || (node.input && !widgetSources.has(node.name)));
+}
+
+function scenarioInputWidget(nodeName) {
+  return graph.widgets.find((widget) => ["slider", "button", "dpad", "select"].includes(widget?.type) && widget.source === nodeName) || null;
+}
+
+function scenarioWidgetValue(widget, rawValue) {
+  if (widget?.type === "button") {
+    return rawValue === true || rawValue === 1 || rawValue === "1" || String(rawValue).toLowerCase() === "true";
+  }
+  const number = Number(rawValue);
+  return Number.isFinite(number) ? number : widget?.value;
+}
+
+function currentScenarioValues() {
+  return scenarioTargetNodes().map((node) => {
+    const widget = scenarioInputWidget(node.name);
+    return {
+      name: node.name,
+      valueExpression: String(node.valueExpression ?? ""),
+      externalValueEnabled: Boolean(node.externalValueEnabled),
+      externalValue: deepClone(node.externalValue ?? null),
+      widgetValue: widget ? deepClone(widget.value) : undefined,
+    };
+  });
+}
+
+function applyScenario(scenario) {
+  const values = new Map((scenario?.values || []).map((value) => [value.name, value]));
+  runAction(() => {
+    graph.nodes.forEach((node) => {
+      const saved = values.get(node.name);
+      if (!saved) return;
+      node.valueExpression = saved.valueExpression;
+      node.externalValueEnabled = saved.externalValueEnabled;
+      node.externalValue = deepClone(saved.externalValue);
+      const widget = node.shape === "diamond" ? scenarioInputWidget(node.name) : null;
+      if (widget && saved.widgetValue !== undefined) {
+        widget.value = scenarioWidgetValue(widget, saved.widgetValue);
+      }
+    });
+    applyWidgetDrivenNodeValues();
+  });
+  void resetExecution();
+}
+
+function openScenarioEditor(initialScenario, onSave) {
+  const scenario = initialScenario || { name: "", values: currentScenarioValues() };
+  const saved = new Map((scenario.values || []).map((value) => [value.name, value]));
+  const backdrop = document.createElement("div"); backdrop.className = "modal-backdrop";
+  const card = document.createElement("div"); card.className = "modal-card scenario-editor-modal"; card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+  const head = document.createElement("div"); head.className = "modal-head";
+  const title = document.createElement("h3"); title.textContent = t("scenarios.editorTitle");
+  const close = document.createElement("button"); close.type = "button"; close.className = "icon-btn modal-close-btn"; close.textContent = "×";
+  const body = document.createElement("div"); body.className = "widget-config-grid scenario-editor-body";
+  const name = document.createElement("input"); name.type = "text"; name.maxLength = 120; name.value = scenario.name; name.placeholder = t("scenarios.namePlaceholder");
+  const nameLabel = document.createElement("label"); nameLabel.className = "compact-field"; const nameText = document.createElement("span"); nameText.textContent = t("scenarios.name"); nameLabel.append(nameText, name); body.appendChild(nameLabel);
+  scenarioTargetNodes().forEach((node) => {
+    const input = document.createElement("input"); input.type = "text";
+    const widget = node.shape === "diamond" ? scenarioInputWidget(node.name) : null;
+    const stored = saved.get(node.name);
+    input.value = widget ? String(stored?.widgetValue ?? stored?.externalValue ?? widget.value ?? "") : (stored?.valueExpression ?? node.valueExpression ?? "");
+    input.dataset.nodeName = node.name;
+    const label = document.createElement("label"); label.className = "compact-field"; const text = document.createElement("span"); text.textContent = node.name; label.append(text, input); body.appendChild(label);
+  });
+  const actions = document.createElement("div"); actions.className = "modal-actions";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = t("action.cancel");
+  const save = document.createElement("button"); save.type = "button"; save.textContent = t("action.save");
+  const dismiss = () => backdrop.remove(); close.addEventListener("click", dismiss); cancel.addEventListener("click", dismiss); backdrop.addEventListener("pointerdown", (event) => { if (event.target === backdrop) dismiss(); });
+  save.addEventListener("click", () => {
+    const scenarioName = name.value.trim();
+    if (!scenarioName) { name.focus(); return; }
+    const previous = new Map((scenario.values || []).map((value) => [value.name, value]));
+    const values = [...body.querySelectorAll("input[data-node-name]")].map((input) => {
+      const prior = previous.get(input.dataset.nodeName) || {};
+      const node = graph.nodes.find((candidate) => candidate.name === input.dataset.nodeName);
+      const widget = node?.shape === "diamond" ? scenarioInputWidget(node.name) : null;
+      const widgetValue = widget ? scenarioWidgetValue(widget, input.value) : undefined;
+      return {
+        name: input.dataset.nodeName,
+        valueExpression: widget ? String(prior.valueExpression ?? node?.valueExpression ?? "") : input.value,
+        externalValueEnabled: widget ? true : Boolean(prior.externalValueEnabled),
+        externalValue: widget ? deepClone(widgetValue) : deepClone(prior.externalValue ?? null),
+        widgetValue,
+      };
+    });
+    onSave({ id: scenario.id || `scenario-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: scenarioName, values }); dismiss();
+  });
+  head.append(title, close); actions.append(cancel, save); card.append(head, body, actions); backdrop.appendChild(card); document.body.appendChild(backdrop); name.focus();
+}
+
+function openScenarioManager() {
+  const backdrop = document.createElement("div"); backdrop.className = "modal-backdrop";
+  const card = document.createElement("div"); card.className = "modal-card scenario-manager-modal"; card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+  const head = document.createElement("div"); head.className = "modal-head"; const title = document.createElement("h3"); title.textContent = t("scenarios.title"); const close = document.createElement("button"); close.type = "button"; close.className = "icon-btn modal-close-btn"; close.textContent = "×"; head.append(title, close);
+  const body = document.createElement("div"); body.className = "scenario-manager-list";
+  const actions = document.createElement("div"); actions.className = "modal-actions"; const saveCurrent = document.createElement("button"); saveCurrent.type = "button"; saveCurrent.textContent = t("scenarios.saveCurrent"); const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.textContent = t("action.close"); actions.append(saveCurrent, dismiss);
+  const closeManager = () => backdrop.remove(); close.addEventListener("click", closeManager); dismiss.addEventListener("click", closeManager); backdrop.addEventListener("pointerdown", (event) => { if (event.target === backdrop) closeManager(); });
+  const renderList = () => {
+    body.innerHTML = "";
+    if (!graph.scenarios.length) { const empty = document.createElement("div"); empty.className = "empty-props"; empty.textContent = t("scenarios.empty"); body.appendChild(empty); return; }
+    graph.scenarios.forEach((scenario, index) => {
+      const row = document.createElement("div"); row.className = "scenario-manager-row"; const name = document.createElement("strong"); name.textContent = scenario.name;
+      const buttons = document.createElement("div"); buttons.className = "scenario-manager-actions";
+      const add = (key, callback) => { const button = document.createElement("button"); button.type = "button"; button.textContent = t(key); button.addEventListener("click", callback); buttons.appendChild(button); };
+      add("scenarios.apply", () => applyScenario(scenario));
+      add("scenarios.edit", () => openScenarioEditor(scenario, (updated) => { runAction(() => { graph.scenarios[index] = updated; }); renderList(); }));
+      add("scenarios.duplicate", () => openScenarioEditor({ ...deepClone(scenario), id: "", name: `${scenario.name} copy` }, (copy) => { runAction(() => { graph.scenarios.push(copy); }); renderList(); }));
+      add("action.delete", () => { runAction(() => { graph.scenarios.splice(index, 1); }); renderList(); });
+      row.append(name, buttons); body.appendChild(row);
+    });
+  };
+  saveCurrent.addEventListener("click", () => openScenarioEditor(null, (scenario) => { runAction(() => { graph.scenarios.push(scenario); }); renderList(); }));
+  renderList(); card.append(head, body, actions); backdrop.appendChild(card); document.body.appendChild(backdrop); saveCurrent.focus();
 }
 
 function validateReadDataExpressionUsage(expression, options = {}) {
@@ -7964,7 +8151,7 @@ function canShowSubmodelNode(node) {
     return false;
   }
   const normalizedPath = normalizeSubmodelPath(node.modelPath);
-  if (!normalizedPath) {
+  if (!normalizedPath || isNetLogoSubmodelPath(normalizedPath)) {
     return false;
   }
   return Boolean(
@@ -7983,18 +8170,21 @@ async function chooseSubmodelFileForNode(node) {
     const handles = await showOpenFilePickerCompat({
       multiple: false,
       types: [{
-        description: "JSON",
-        accept: { "application/json": [".json"] },
+        description: "DSGraph or NetLogo model",
+        accept: { "application/json": [".json"], "application/xml": [".nlogox"], "text/plain": [".nlogo"] },
       }],
     });
     entry = handles?.[0] || null;
   } else {
-    entry = await pickSubmodelFileWithInput();
+    entry = await pickSubmodelFileWithInput(".json,application/json,.nlogo,.nlogox,text/plain,application/xml");
   }
   if (!entry) {
     throw new Error(t("error.loadCancelled"));
   }
-  const item = await parseSelectedJsonEntry(entry);
+  const rawFile = entry?.getFile ? await entry.getFile() : entry;
+  const item = isNetLogoSubmodelPath(rawFile?.name)
+    ? { name: rawFile.name, text: await rawFile.text(), fileHandle: entry?.getFile ? entry : null, directoryHandle: null }
+    : await parseSelectedJsonEntry(entry);
   const normalizedPath = normalizeSubmodelPath(item?.name);
   if (!normalizedPath) {
     throw new Error(t("error.submodelPathInvalid"));
@@ -8004,11 +8194,21 @@ async function chooseSubmodelFileForNode(node) {
   node.submodelError = "";
   node.__runtimeSubmodel = null;
   node.__runtimeSubmodelPath = "";
+  node.__runtimeNetLogo = null;
   submodelSourceCache.set(normalizedPath, item.text);
   if (item.fileHandle) {
     submodelFileHandleCache.set(normalizedPath, item.fileHandle);
   }
   try {
+    if (isNetLogoSubmodelPath(normalizedPath)) {
+      const inputs = globalThis.DSGraphNetLogoWeb.exposedInputs(item.text);
+      node.interfaceCache = {
+        inputs: inputs.map((entry) => entry.name),
+        outputs: globalThis.DSGraphNetLogoWeb.exposedGlobals(item.text).map((entry) => entry.name),
+        inputDetails: Object.fromEntries(inputs.map((entry) => [entry.name, { description: `NetLogo ${entry.type}` }])),
+      };
+      return true;
+    }
     const data = JSON.parse(item.text);
     submodelTemplateCache.set(normalizedPath, buildRuntimeModelFromData(data, {
       directoryPath: String(item.directoryHandle?.path ?? ""),
@@ -9238,6 +9438,7 @@ function exportGraphData() {
       path: String(entry.path),
       type: "csv",
     })),
+    scenarios: normalizeScenarios(graph.scenarios),
     localFunctions: sanitizeLocalFunctions(graph).map((definition) => ({
       name: definition.name,
       params: definition.params.slice(),
@@ -9378,20 +9579,37 @@ function exportGraphData() {
         ? Number(w.tableDecimalDigits)
         : null,
       tableScrolling: w.tableScrolling === "first" ? "first" : "last",
-      xMin: serializeAutoNullableNumber(w.xMin),
-      xMax: serializeAutoNullableNumber(w.xMax),
-      yMin: serializeAutoNullableNumber(w.yMin),
-      yMax: serializeAutoNullableNumber(w.yMax),
+      xMin: serializeChartAxisLimit(w.xMin),
+      xMax: serializeChartAxisLimit(w.xMax),
+      yMin: serializeChartAxisLimit(w.yMin),
+      yMax: serializeChartAxisLimit(w.yMax),
       xAxisLabel: String(w.xAxisLabel ?? "").trim().slice(0, 120),
       yAxisLabel: String(w.yAxisLabel ?? "").trim().slice(0, 120),
       showGrid: w.showGrid !== false,
+      showAxes: w.showAxes !== false,
       legendPosition: ["none", "top-right", "top-left", "bottom-right", "bottom-left"].includes(String(w.legendPosition ?? ""))
         ? String(w.legendPosition)
         : "top-right",
       barWidth: Number.isFinite(Number(w.barWidth)) ? clamp(Number(w.barWidth), 0.1, 1) : 0.8,
+      histogramBins: Number.isFinite(Number(w.histogramBins)) ? clamp(Math.round(Number(w.histogramBins)), 1, 200) : 20,
+      histogramColor: /^#[0-9a-fA-F]{6}$/.test(String(w.histogramColor ?? "")) ? String(w.histogramColor) : defaultChartSeriesColor(0),
+      histogramBorderColor: /^#[0-9a-fA-F]{6}$/.test(String(w.histogramBorderColor ?? "")) ? String(w.histogramBorderColor) : "#ffffff",
+      histogramBorderWidth: Number.isFinite(Number(w.histogramBorderWidth)) ? clamp(Number(w.histogramBorderWidth), 0, 12) : 1,
       showXTicks: w.showXTicks !== false,
       xTickLabels: Array.isArray(w.xTickLabels) ? w.xTickLabels.map((entry) => ({ value: Number(entry?.value), label: String(entry?.label ?? "") })).filter((entry) => Number.isFinite(entry.value)) : [],
       source: String(w.source ?? ""),
+      networkZoom: Number.isFinite(Number(w.networkZoom)) ? clamp(Number(w.networkZoom), 0.4, 4) : 1,
+      networkLayout: ["circular", "kamada-kawai", "sugiyama", "radial", "spring"].includes(String(w.networkLayout ?? "")) ? String(w.networkLayout) : "circular",
+      networkScaleNodesByInDegree: Boolean(w.networkScaleNodesByInDegree),
+      networkNodeDegreeExponent: Number.isFinite(Number(w.networkNodeDegreeExponent)) ? clamp(Number(w.networkNodeDegreeExponent), 0.1, 3) : 0.5,
+      networkNodeRadius: Number.isFinite(Number(w.networkNodeRadius)) ? clamp(Number(w.networkNodeRadius), 0.1, 40) : 12,
+      networkLinkWidth: Number.isFinite(Number(w.networkLinkWidth)) ? clamp(Number(w.networkLinkWidth), 0.02, 12) : 1,
+      networkLinkColor: /^#[0-9a-fA-F]{6}$/.test(String(w.networkLinkColor ?? "")) ? String(w.networkLinkColor) : "#2563eb",
+      networkLinkAlpha: Number.isFinite(Number(w.networkLinkAlpha)) ? clamp(Number(w.networkLinkAlpha), 0, 1) : 1,
+      networkNodeFill: /^#[0-9a-fA-F]{6}$/.test(String(w.networkNodeFill ?? "")) ? String(w.networkNodeFill) : "#ffffff",
+      networkNodeAlpha: Number.isFinite(Number(w.networkNodeAlpha)) ? clamp(Number(w.networkNodeAlpha), 0, 1) : 1,
+      networkNodeStroke: /^#[0-9a-fA-F]{6}$/.test(String(w.networkNodeStroke ?? "")) ? String(w.networkNodeStroke) : "#2563eb",
+      networkShowLabels: w.networkShowLabels !== false,
       showNumericValues: w.showNumericValues !== false,
       showIndices: w.showIndices !== false,
       autoFitCells: w.autoFitCells !== false,
@@ -9445,9 +9663,11 @@ function exportGraphData() {
           pointColor: /^#[0-9a-fA-F]{6}$/.test(String(pair?.pointColor ?? "")) ? String(pair.pointColor) : (/^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : defaultChartSeriesColor(idx)),
           showLine: pair?.showLine !== false,
           lineWidth: Number.isFinite(Number(pair?.lineWidth)) ? clamp(Number(pair.lineWidth), 1, 8) : 2.2,
+          lineAlpha: Number.isFinite(Number(pair?.lineAlpha)) ? clamp(Number(pair.lineAlpha), 0, 1) : 1,
           lineStyle: normalizeChartLineStyle(pair?.lineStyle),
           pointMode: normalizeChartPointMode(pair?.pointMode, pair?.showPoints),
-          pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 1, 12) : 2.4,
+          pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 0.1, 12) : 2.4,
+          pointAlpha: Number.isFinite(Number(pair?.pointAlpha)) ? clamp(Number(pair.pointAlpha), 0, 1) : 1,
         }))
         : [],
     })),
@@ -9542,6 +9762,7 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
   linkedReadDataFileHandles.clear();
   graph.modelTitle = String(data?.modelTitle ?? "");
   graph.externalData = normalizeExternalDataEntries(data?.externalData);
+  graph.scenarios = normalizeScenarios(data?.scenarios);
   graph.properties = Array.isArray(data?.modelProperties)
     ? data.modelProperties.map((p) => ({ key: String(p?.key ?? ""), value: String(p?.value ?? "") }))
     : [];
@@ -9642,7 +9863,7 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
     : [];
   graph.widgets = Array.isArray(data.widgets)
     ? data.widgets
-      .filter((w) => Number.isInteger(w.id) && (w.type === "table" || w.type === "xychart" || w.type === "barplot" || w.type === "slider" || w.type === "matrix" || w.type === "button" || w.type === "dpad" || w.type === "led" || w.type === "select" || w.type === "text"))
+      .filter((w) => Number.isInteger(w.id) && (w.type === "table" || w.type === "xychart" || w.type === "barplot" || w.type === "histogram" || w.type === "slider" || w.type === "matrix" || w.type === "network" || w.type === "button" || w.type === "dpad" || w.type === "led" || w.type === "select" || w.type === "text"))
       .map((w) => ({
         id: w.id,
         type: w.type,
@@ -9665,20 +9886,37 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
           ? Number(w.tableDecimalDigits)
           : null,
         tableScrolling: w.tableScrolling === "first" ? "first" : "last",
-        xMin: parseAutoNullableNumber(w.xMin),
-        xMax: parseAutoNullableNumber(w.xMax),
-        yMin: parseAutoNullableNumber(w.yMin),
-        yMax: parseAutoNullableNumber(w.yMax),
+        xMin: parseChartAxisLimit(w.xMin),
+        xMax: parseChartAxisLimit(w.xMax),
+        yMin: parseChartAxisLimit(w.yMin),
+        yMax: parseChartAxisLimit(w.yMax),
         xAxisLabel: String(w.xAxisLabel ?? "").trim().slice(0, 120),
         yAxisLabel: String(w.yAxisLabel ?? "").trim().slice(0, 120),
         showGrid: w.showGrid !== false,
+        showAxes: w.showAxes !== false,
         legendPosition: ["none", "top-right", "top-left", "bottom-right", "bottom-left"].includes(String(w.legendPosition ?? ""))
           ? String(w.legendPosition)
           : "top-right",
         barWidth: Number.isFinite(Number(w.barWidth)) ? clamp(Number(w.barWidth), 0.1, 1) : 0.8,
+        histogramBins: Number.isFinite(Number(w.histogramBins)) ? clamp(Math.round(Number(w.histogramBins)), 1, 200) : 20,
+        histogramColor: /^#[0-9a-fA-F]{6}$/.test(String(w.histogramColor ?? "")) ? String(w.histogramColor) : defaultChartSeriesColor(0),
+        histogramBorderColor: /^#[0-9a-fA-F]{6}$/.test(String(w.histogramBorderColor ?? "")) ? String(w.histogramBorderColor) : "#ffffff",
+        histogramBorderWidth: Number.isFinite(Number(w.histogramBorderWidth)) ? clamp(Number(w.histogramBorderWidth), 0, 12) : 1,
         showXTicks: w.showXTicks !== false,
         xTickLabels: Array.isArray(w.xTickLabels) ? w.xTickLabels.map((entry) => ({ value: Number(entry?.value), label: String(entry?.label ?? "") })).filter((entry) => Number.isFinite(entry.value)) : [],
         source: String(w.source ?? ""),
+        networkZoom: Number.isFinite(Number(w.networkZoom)) ? clamp(Number(w.networkZoom), 0.4, 4) : 1,
+        networkLayout: ["circular", "kamada-kawai", "sugiyama", "radial", "spring"].includes(String(w.networkLayout ?? "")) ? String(w.networkLayout) : "circular",
+        networkScaleNodesByInDegree: Boolean(w.networkScaleNodesByInDegree),
+        networkNodeDegreeExponent: Number.isFinite(Number(w.networkNodeDegreeExponent)) ? clamp(Number(w.networkNodeDegreeExponent), 0.1, 3) : 0.5,
+        networkNodeRadius: Number.isFinite(Number(w.networkNodeRadius)) ? clamp(Number(w.networkNodeRadius), 0.1, 40) : 12,
+        networkLinkWidth: Number.isFinite(Number(w.networkLinkWidth)) ? clamp(Number(w.networkLinkWidth), 0.02, 12) : 1,
+        networkLinkColor: /^#[0-9a-fA-F]{6}$/.test(String(w.networkLinkColor ?? "")) ? String(w.networkLinkColor) : "#2563eb",
+        networkLinkAlpha: Number.isFinite(Number(w.networkLinkAlpha)) ? clamp(Number(w.networkLinkAlpha), 0, 1) : 1,
+        networkNodeFill: /^#[0-9a-fA-F]{6}$/.test(String(w.networkNodeFill ?? "")) ? String(w.networkNodeFill) : "#ffffff",
+        networkNodeAlpha: Number.isFinite(Number(w.networkNodeAlpha)) ? clamp(Number(w.networkNodeAlpha), 0, 1) : 1,
+        networkNodeStroke: /^#[0-9a-fA-F]{6}$/.test(String(w.networkNodeStroke ?? "")) ? String(w.networkNodeStroke) : "#2563eb",
+        networkShowLabels: w.networkShowLabels !== false,
         showNumericValues: w.showNumericValues !== false,
         showIndices: w.showIndices !== false,
         autoFitCells: w.autoFitCells !== false,
@@ -9737,9 +9975,11 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
             pointColor: /^#[0-9a-fA-F]{6}$/.test(String(pair?.pointColor ?? "")) ? String(pair.pointColor) : (/^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : defaultChartSeriesColor(idx)),
             showLine: pair?.showLine !== false,
             lineWidth: Number.isFinite(Number(pair?.lineWidth)) ? clamp(Number(pair.lineWidth), 1, 8) : 2.2,
+            lineAlpha: Number.isFinite(Number(pair?.lineAlpha)) ? clamp(Number(pair.lineAlpha), 0, 1) : 1,
             lineStyle: normalizeChartLineStyle(pair?.lineStyle),
             pointMode: normalizeChartPointMode(pair?.pointMode, pair?.showPoints),
-            pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 1, 12) : 2.4,
+            pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 0.1, 12) : 2.4,
+            pointAlpha: Number.isFinite(Number(pair?.pointAlpha)) ? clamp(Number(pair.pointAlpha), 0, 1) : 1,
             points: [],
           }))
           : (() => {
@@ -11151,10 +11391,14 @@ function refreshSidebar() {
       return;
     }
     if (widgetPanelTitle) {
-      widgetPanelTitle.textContent = widget.type === "barplot"
+      widgetPanelTitle.textContent = widget.type === "histogram"
+        ? t("panel.widgetHistogram")
+        : widget.type === "barplot"
         ? t("panel.widgetBarPlot")
         : widget.type === "xychart"
         ? t("panel.widgetChart")
+        : widget.type === "network"
+        ? t("panel.widgetNetwork")
         : widget.type === "slider"
           ? t("panel.widgetSlider")
           : widget.type === "select"
@@ -12862,15 +13106,15 @@ function importGraphData(data) {
   const maxTextItemId = textItems.reduce((max, item) => Math.max(max, item.id), 0);
   const widgets = Array.isArray(data.widgets)
     ? data.widgets
-      .filter((w) => Number.isInteger(w.id) && (w.type === "table" || w.type === "xychart" || w.type === "barplot" || w.type === "slider" || w.type === "matrix" || w.type === "button" || w.type === "dpad" || w.type === "led" || w.type === "select" || w.type === "text"))
+      .filter((w) => Number.isInteger(w.id) && (w.type === "table" || w.type === "xychart" || w.type === "barplot" || w.type === "histogram" || w.type === "slider" || w.type === "matrix" || w.type === "network" || w.type === "button" || w.type === "dpad" || w.type === "led" || w.type === "select" || w.type === "text"))
       .map((w) => ({
         id: w.id,
-        type: (w.type === "xychart" || w.type === "barplot")
+        type: (w.type === "xychart" || w.type === "barplot" || w.type === "histogram")
           ? w.type
           : (w.type === "slider"
             ? "slider"
-            : (w.type === "matrix"
-              ? "matrix"
+            : (w.type === "matrix" || w.type === "network"
+              ? w.type
               : ((w.type === "button" || w.type === "dpad")
                 ? w.type
                 : (w.type === "led"
@@ -12880,12 +13124,12 @@ function importGraphData(data) {
         x: Number.isFinite(Number(w.x)) ? Number(w.x) : 40,
         y: Number.isFinite(Number(w.y)) ? Number(w.y) : 40,
         width: clamp(Number(w.width) || 320, widgetMinDimensions({
-          type: (w.type === "xychart" || w.type === "barplot")
+          type: (w.type === "xychart" || w.type === "barplot" || w.type === "histogram")
             ? w.type
             : (w.type === "slider"
               ? "slider"
-              : (w.type === "matrix"
-                ? "matrix"
+              : (w.type === "matrix" || w.type === "network"
+                ? w.type
                 : ((w.type === "button" || w.type === "dpad")
                   ? w.type
                   : (w.type === "led"
@@ -12893,12 +13137,12 @@ function importGraphData(data) {
                     : (w.type === "select" ? "select" : (w.type === "text" ? "text" : "table"))))))
         }).width, 1200),
         height: clamp(Number(w.height) || 160, widgetMinDimensions({
-          type: (w.type === "xychart" || w.type === "barplot")
+          type: (w.type === "xychart" || w.type === "barplot" || w.type === "histogram")
             ? w.type
             : (w.type === "slider"
               ? "slider"
-              : (w.type === "matrix"
-                ? "matrix"
+                : (w.type === "matrix" || w.type === "network"
+                ? w.type
                 : ((w.type === "button" || w.type === "dpad")
                   ? w.type
                   : (w.type === "led"
@@ -12919,20 +13163,37 @@ function importGraphData(data) {
           ? Number(w.tableDecimalDigits)
           : null,
         tableScrolling: w.tableScrolling === "first" ? "first" : "last",
-        xMin: parseAutoNullableNumber(w.xMin),
-        xMax: parseAutoNullableNumber(w.xMax),
-        yMin: parseAutoNullableNumber(w.yMin),
-        yMax: parseAutoNullableNumber(w.yMax),
+        xMin: parseChartAxisLimit(w.xMin),
+        xMax: parseChartAxisLimit(w.xMax),
+        yMin: parseChartAxisLimit(w.yMin),
+        yMax: parseChartAxisLimit(w.yMax),
         xAxisLabel: String(w.xAxisLabel ?? "").trim().slice(0, 120),
         yAxisLabel: String(w.yAxisLabel ?? "").trim().slice(0, 120),
         showGrid: w.showGrid !== false,
+        showAxes: w.showAxes !== false,
         legendPosition: ["none", "top-right", "top-left", "bottom-right", "bottom-left"].includes(String(w.legendPosition ?? ""))
           ? String(w.legendPosition)
           : "top-right",
         barWidth: Number.isFinite(Number(w.barWidth)) ? clamp(Number(w.barWidth), 0.1, 1) : 0.8,
+        histogramBins: Number.isFinite(Number(w.histogramBins)) ? clamp(Math.round(Number(w.histogramBins)), 1, 200) : 20,
+        histogramColor: /^#[0-9a-fA-F]{6}$/.test(String(w.histogramColor ?? "")) ? String(w.histogramColor) : defaultChartSeriesColor(0),
+        histogramBorderColor: /^#[0-9a-fA-F]{6}$/.test(String(w.histogramBorderColor ?? "")) ? String(w.histogramBorderColor) : "#ffffff",
+        histogramBorderWidth: Number.isFinite(Number(w.histogramBorderWidth)) ? clamp(Number(w.histogramBorderWidth), 0, 12) : 1,
         showXTicks: w.showXTicks !== false,
         xTickLabels: Array.isArray(w.xTickLabels) ? w.xTickLabels.map((entry) => ({ value: Number(entry?.value), label: String(entry?.label ?? "") })).filter((entry) => Number.isFinite(entry.value)) : [],
         source: String(w.source ?? ""),
+        networkZoom: Number.isFinite(Number(w.networkZoom)) ? clamp(Number(w.networkZoom), 0.4, 4) : 1,
+        networkLayout: ["circular", "kamada-kawai", "sugiyama", "radial", "spring"].includes(String(w.networkLayout ?? "")) ? String(w.networkLayout) : "circular",
+        networkScaleNodesByInDegree: Boolean(w.networkScaleNodesByInDegree),
+        networkNodeDegreeExponent: Number.isFinite(Number(w.networkNodeDegreeExponent)) ? clamp(Number(w.networkNodeDegreeExponent), 0.1, 3) : 0.5,
+        networkNodeRadius: Number.isFinite(Number(w.networkNodeRadius)) ? clamp(Number(w.networkNodeRadius), 0.1, 40) : 12,
+        networkLinkWidth: Number.isFinite(Number(w.networkLinkWidth)) ? clamp(Number(w.networkLinkWidth), 0.02, 12) : 1,
+        networkLinkColor: /^#[0-9a-fA-F]{6}$/.test(String(w.networkLinkColor ?? "")) ? String(w.networkLinkColor) : "#2563eb",
+        networkLinkAlpha: Number.isFinite(Number(w.networkLinkAlpha)) ? clamp(Number(w.networkLinkAlpha), 0, 1) : 1,
+        networkNodeFill: /^#[0-9a-fA-F]{6}$/.test(String(w.networkNodeFill ?? "")) ? String(w.networkNodeFill) : "#ffffff",
+        networkNodeAlpha: Number.isFinite(Number(w.networkNodeAlpha)) ? clamp(Number(w.networkNodeAlpha), 0, 1) : 1,
+        networkNodeStroke: /^#[0-9a-fA-F]{6}$/.test(String(w.networkNodeStroke ?? "")) ? String(w.networkNodeStroke) : "#2563eb",
+        networkShowLabels: w.networkShowLabels !== false,
         showNumericValues: w.showNumericValues !== false,
         showIndices: w.showIndices !== false,
         autoFitCells: w.autoFitCells !== false,
@@ -12991,9 +13252,11 @@ function importGraphData(data) {
             pointColor: /^#[0-9a-fA-F]{6}$/.test(String(pair?.pointColor ?? "")) ? String(pair.pointColor) : (/^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : defaultChartSeriesColor(idx)),
             showLine: pair?.showLine !== false,
             lineWidth: Number.isFinite(Number(pair?.lineWidth)) ? clamp(Number(pair.lineWidth), 1, 8) : 2.2,
+            lineAlpha: Number.isFinite(Number(pair?.lineAlpha)) ? clamp(Number(pair.lineAlpha), 0, 1) : 1,
             lineStyle: normalizeChartLineStyle(pair?.lineStyle),
             pointMode: normalizeChartPointMode(pair?.pointMode, pair?.showPoints),
-            pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 1, 12) : 2.4,
+            pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 0.1, 12) : 2.4,
+            pointAlpha: Number.isFinite(Number(pair?.pointAlpha)) ? clamp(Number(pair.pointAlpha), 0, 1) : 1,
             points: [],
           }))
           : (() => {
@@ -13735,6 +13998,7 @@ function resetGraphToEmptyModel() {
   graph.properties = [];
   graph.localFunctions = [];
   graph.externalData = [];
+  graph.scenarios = [];
   linkedReadDataFileHandles.clear();
   graph.nodes = [];
   graph.edges = [];
@@ -13851,6 +14115,8 @@ const runtimeCore = globalThis.STGraphXRuntimeCore?.createRuntimeCore({
   isStateNode,
   getModelNodeById,
   isSubmodelNode,
+  isNetLogoPath: isNetLogoSubmodelPath,
+  getNetLogoSource: (modelPath) => submodelSourceCache.get(normalizeSubmodelPath(modelPath)) || "",
   normalizeSubmodelPath,
   normalizeReadDataPath,
   parseModelPropertyStoredValue,
@@ -15319,6 +15585,12 @@ addMatrixWidgetItem.addEventListener("click", () => {
   });
   setStatusKey("status.widgetMatrixCreated");
 });
+addNetworkWidgetItem.addEventListener("click", () => {
+  runWidgetAction(() => {
+    addNetworkWidget();
+  });
+  setStatusKey("status.widgetNetworkCreated");
+});
 
 addTableWidgetItem.addEventListener("click", () => {
   runWidgetAction(() => {
@@ -15337,6 +15609,12 @@ addBarPlotWidgetItem.addEventListener("click", () => {
     addBarPlotWidget();
   });
   setStatusKey("status.widgetBarPlotCreated");
+});
+addHistogramWidgetItem.addEventListener("click", () => {
+  runWidgetAction(() => {
+    addHistogramWidget();
+  });
+  setStatusKey("status.widgetHistogramCreated");
 });
 
 fitContentItem.addEventListener("click", () => {
@@ -15867,6 +16145,7 @@ function applyNodeShape(node, shape) {
   }
   node.__runtimeSubmodel = null;
   node.__runtimeSubmodelPath = "";
+  node.__runtimeNetLogo = null;
   normalizeInputNodeFlags();
   if (wasSliderBindable && !canBindSliderToNode(node)) {
     removeNodeFromInputWidgetBindings(node.name);
@@ -15922,6 +16201,7 @@ if (nodeModelPathInput) {
     node.inputBindings = {};
     node.__runtimeSubmodel = null;
     node.__runtimeSubmodelPath = "";
+    node.__runtimeNetLogo = null;
     ui.submodelsPrepared = false;
     render();
   });
@@ -16644,6 +16924,12 @@ if (sensitivityAnalysisBtn) {
   sensitivityAnalysisBtn.addEventListener("click", () => {
     closeTopMenus();
     openSensitivityAnalysis();
+  });
+}
+if (scenarioManagerBtn) {
+  scenarioManagerBtn.addEventListener("click", () => {
+    closeTopMenus();
+    openScenarioManager();
   });
 }
 if (watchDebuggerBtn) {

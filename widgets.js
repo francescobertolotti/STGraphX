@@ -91,6 +91,40 @@ function addMatrixWidget(at = null) {
   });
 }
 
+function addNetworkWidget(at = null) {
+  const id = widgetCounter++;
+  const { x, y } = getSmartCanvasInsertionPoint({ width: 320, height: 250, anchor: at });
+  graph.widgets.push({
+    id,
+    type: "network",
+    customTitle: "",
+    x,
+    y,
+    width: 320,
+    height: 250,
+    minimized: false,
+    showTitleBar: true,
+    fontSize: 13,
+    outputOnly: true,
+    source: "",
+    networkZoom: 1,
+    networkLayout: "circular",
+    networkScaleNodesByInDegree: false,
+    networkNodeDegreeExponent: 0.5,
+    networkNodeRadius: 12,
+    networkLinkWidth: 1,
+    networkLinkColor: "#2563eb",
+    networkLinkAlpha: 1,
+    networkNodeFill: "#ffffff",
+    networkNodeAlpha: 1,
+    networkNodeStroke: "#2563eb",
+    networkShowLabels: true,
+    rows: [],
+    columns: [],
+    xyPairs: [],
+  });
+}
+
 function sortedWidgetNodeNames(nodes) {
   return nodes
     .map((node) => String(node?.name ?? "").trim())
@@ -265,6 +299,7 @@ function addXYChartWidget(at = null) {
     xAxisLabel: "",
     yAxisLabel: "",
     showGrid: true,
+    showAxes: true,
     legendPosition: "top-right",
     xyPairs: [
       {
@@ -280,6 +315,8 @@ function addXYChartWidget(at = null) {
         lineStyle: "solid",
         pointMode: "all",
         pointSize: 2.4,
+        lineAlpha: 1,
+        pointAlpha: 1,
         points: [],
       },
     ],
@@ -294,9 +331,22 @@ function addBarPlotWidget(at = null) {
   graph.widgets.push({
     id, type: "barplot", customTitle: "", x, y, width: 320, height: 210,
     minimized: false, showTitleBar: true, fontSize: 13, outputOnly: true,
-    xMin: null, xMax: null, yMin: null, yMax: null, xAxisLabel: "", yAxisLabel: "", showGrid: true, legendPosition: "none", barWidth: 0.8, showXTicks: true, xTickLabels: [],
-    xyPairs: [{ xSource: nodeNames[0] || "", ySource: nodeNames[1] || nodeNames[0] || "", visualizedLabel: "", showTimeSeries: false, showInstantProfile: true, color: defaultChartSeriesColor(0), pointColor: defaultChartSeriesColor(0), showLine: false, lineWidth: 2.2, lineStyle: "solid", pointMode: "none", pointSize: 2.4, points: [] }],
+    xMin: null, xMax: null, yMin: null, yMax: null, xAxisLabel: "", yAxisLabel: "", showGrid: true, showAxes: true, legendPosition: "none", barWidth: 0.8, showXTicks: true, xTickLabels: [],
+    xyPairs: [{ xSource: nodeNames[0] || "", ySource: nodeNames[1] || nodeNames[0] || "", visualizedLabel: "", showTimeSeries: false, showInstantProfile: true, color: defaultChartSeriesColor(0), pointColor: defaultChartSeriesColor(0), showLine: false, lineWidth: 2.2, lineStyle: "solid", pointMode: "none", pointSize: 2.4, lineAlpha: 1, pointAlpha: 1, points: [] }],
     columns: [],
+  });
+}
+
+function addHistogramWidget(at = null) {
+  const id = widgetCounter++;
+  const { x, y } = getSmartCanvasInsertionPoint({ width: 320, height: 210, anchor: at });
+  const nodeNames = outputWidgetNodeNames();
+  graph.widgets.push({
+    id, type: "histogram", customTitle: "", x, y, width: 320, height: 210,
+    minimized: false, showTitleBar: true, fontSize: 13, outputOnly: true,
+    source: nodeNames[0] || "", histogramBins: 20, histogramColor: defaultChartSeriesColor(0), histogramBorderColor: "#ffffff", histogramBorderWidth: 1,
+    xMin: null, xMax: null, xAxisLabel: "", yAxisLabel: "", showGrid: true, showAxes: true,
+    rows: [], columns: [], xyPairs: [],
   });
 }
 
@@ -322,6 +372,58 @@ function buildModelNodeNameMap(model) {
 
 function defaultChartSeriesColor(index = 0) {
   return CHART_SERIES_PALETTE[Math.abs(Number(index) || 0) % CHART_SERIES_PALETTE.length];
+}
+
+function normalizeChartOpacity(value) {
+  return Number.isFinite(Number(value)) ? clamp(Number(value), 0, 1) : 1;
+}
+
+function normalizeChartAxisLimit(value) {
+  if (value == null) {
+    return null;
+  }
+  const text = String(value).trim();
+  if (!text || text.toLowerCase() === "auto") {
+    return null;
+  }
+  const number = Number(text);
+  return Number.isFinite(number) ? number : text.slice(0, 120);
+}
+
+function resolveChartAxisLimit(value, nodeMap = buildNodeNameMap()) {
+  const normalized = normalizeChartAxisLimit(value);
+  if (typeof normalized === "number") {
+    return normalized;
+  }
+  if (typeof normalized !== "string") {
+    return null;
+  }
+  const match = normalized.match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+  if (!match) {
+    return null;
+  }
+  const source = nodeMap.get(match[1])?.computedValue;
+  const valueAtIndex = match[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+  const number = Number(valueAtIndex);
+  return Number.isFinite(number) ? number : null;
+}
+
+function resolvedChartOptions(widget, nodeMap = buildNodeNameMap()) {
+  return {
+    ...widget,
+    xMin: resolveChartAxisLimit(widget.xMin, nodeMap),
+    xMax: resolveChartAxisLimit(widget.xMax, nodeMap),
+    yMin: resolveChartAxisLimit(widget.yMin, nodeMap),
+    yMax: resolveChartAxisLimit(widget.yMax, nodeMap),
+  };
+}
+
+function previewChartAxisLimits(widget) {
+  const hasReference = [widget.xMin, widget.xMax, widget.yMin, widget.yMax]
+    .some((value) => typeof normalizeChartAxisLimit(value) === "string");
+  if (hasReference && typeof evaluateParameterNodesForModel === "function") {
+    evaluateParameterNodesForModel(graph, Number(graph.execution?.t0) || 0, graph.execution);
+  }
 }
 
 function normalizeChartPointMode(value, legacyShowPoints = null) {
@@ -479,6 +581,40 @@ function sanitizeMatrixWidgetOptions(widget) {
   widget.displayCols = parseNullablePositiveInt(widget.displayCols);
 }
 
+function sanitizeNetworkWidgetOptions(widget) {
+  const allowedNames = new Set(graph.nodes.filter((node) => node.output).map((node) => node.name));
+  widget.source = String(widget.source ?? "");
+  if (widget.source && !allowedNames.has(widget.source)) widget.source = "";
+  widget.networkZoom = Number.isFinite(Number(widget.networkZoom)) ? clamp(Number(widget.networkZoom), 0.4, 4) : 1;
+  widget.networkLayout = ["circular", "kamada-kawai", "sugiyama", "radial", "spring"].includes(widget.networkLayout) ? widget.networkLayout : "circular";
+  widget.networkScaleNodesByInDegree = Boolean(widget.networkScaleNodesByInDegree);
+  widget.networkNodeDegreeExponent = Number.isFinite(Number(widget.networkNodeDegreeExponent)) ? clamp(Number(widget.networkNodeDegreeExponent), 0.1, 3) : 0.5;
+  widget.networkNodeRadius = Number.isFinite(Number(widget.networkNodeRadius)) ? clamp(Number(widget.networkNodeRadius), 0.1, 40) : 12;
+  widget.networkLinkWidth = Number.isFinite(Number(widget.networkLinkWidth)) ? clamp(Number(widget.networkLinkWidth), 0.02, 12) : 1;
+  widget.networkLinkColor = /^#[0-9a-fA-F]{6}$/.test(String(widget.networkLinkColor ?? "")) ? String(widget.networkLinkColor) : "#2563eb";
+  widget.networkLinkAlpha = Number.isFinite(Number(widget.networkLinkAlpha)) ? clamp(Number(widget.networkLinkAlpha), 0, 1) : 1;
+  widget.networkNodeFill = /^#[0-9a-fA-F]{6}$/.test(String(widget.networkNodeFill ?? "")) ? String(widget.networkNodeFill) : "#ffffff";
+  widget.networkNodeAlpha = Number.isFinite(Number(widget.networkNodeAlpha)) ? clamp(Number(widget.networkNodeAlpha), 0, 1) : 1;
+  widget.networkNodeStroke = /^#[0-9a-fA-F]{6}$/.test(String(widget.networkNodeStroke ?? "")) ? String(widget.networkNodeStroke) : "#2563eb";
+  widget.networkShowLabels = widget.networkShowLabels !== false;
+}
+
+function sanitizeHistogramWidgetOptions(widget) {
+  const allowedNames = new Set(graph.nodes.filter((node) => node.output).map((node) => node.name));
+  widget.source = String(widget.source ?? "");
+  if (widget.source && !allowedNames.has(widget.source)) widget.source = "";
+  widget.histogramBins = Number.isFinite(Number(widget.histogramBins)) ? clamp(Math.round(Number(widget.histogramBins)), 1, 200) : 20;
+  widget.histogramColor = /^#[0-9a-fA-F]{6}$/.test(String(widget.histogramColor ?? "")) ? String(widget.histogramColor) : defaultChartSeriesColor(0);
+  widget.histogramBorderColor = /^#[0-9a-fA-F]{6}$/.test(String(widget.histogramBorderColor ?? "")) ? String(widget.histogramBorderColor) : "#ffffff";
+  widget.histogramBorderWidth = Number.isFinite(Number(widget.histogramBorderWidth)) ? clamp(Number(widget.histogramBorderWidth), 0, 12) : 1;
+  widget.xMin = normalizeChartAxisLimit(widget.xMin);
+  widget.xMax = normalizeChartAxisLimit(widget.xMax);
+  widget.xAxisLabel = normalizeAxisLabel(widget.xAxisLabel);
+  widget.yAxisLabel = normalizeAxisLabel(widget.yAxisLabel);
+  widget.showGrid = widget.showGrid !== false;
+  widget.showAxes = widget.showAxes !== false;
+}
+
 function sanitizeLedWidgetOptions(widget) {
   const allowedNames = new Set(graph.nodes.filter((n) => n.output).map((n) => n.name));
   widget.source = String(widget.source ?? "");
@@ -506,7 +642,9 @@ function sanitizeWidgetXYPairs(widget) {
       lineWidth: Number.isFinite(Number(pair?.lineWidth)) ? clamp(Number(pair.lineWidth), 1, 8) : 2.2,
       lineStyle: normalizeChartLineStyle(pair?.lineStyle),
       pointMode: normalizeChartPointMode(pair?.pointMode, pair?.showPoints),
-      pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 1, 12) : 2.4,
+      pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 0.1, 12) : 2.4,
+      lineAlpha: normalizeChartOpacity(pair?.lineAlpha),
+      pointAlpha: normalizeChartOpacity(pair?.pointAlpha),
       seriesData: Array.isArray(pair?.seriesData)
         ? pair.seriesData.map((series) => ({
           label: String(series?.label ?? ""),
@@ -545,26 +683,14 @@ function chartPairLegendLabel(pair, fallback = "") {
 }
 
 function sanitizeXYChartOptions(widget) {
-  const parseNumOrNull = (value) => {
-    if (value == null) {
-      return null;
-    }
-    if (typeof value === "string") {
-      const trimmed = value.trim().toLowerCase();
-      if (!trimmed || trimmed === "auto") {
-        return null;
-      }
-    }
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  };
-  widget.xMin = parseNumOrNull(widget.xMin);
-  widget.xMax = parseNumOrNull(widget.xMax);
-  widget.yMin = parseNumOrNull(widget.yMin);
-  widget.yMax = parseNumOrNull(widget.yMax);
+  widget.xMin = normalizeChartAxisLimit(widget.xMin);
+  widget.xMax = normalizeChartAxisLimit(widget.xMax);
+  widget.yMin = normalizeChartAxisLimit(widget.yMin);
+  widget.yMax = normalizeChartAxisLimit(widget.yMax);
   widget.xAxisLabel = normalizeAxisLabel(widget.xAxisLabel);
   widget.yAxisLabel = normalizeAxisLabel(widget.yAxisLabel);
   widget.showGrid = widget.showGrid !== false;
+  widget.showAxes = widget.showAxes !== false;
   widget.legendPosition = ["none", "top-right", "top-left", "bottom-right", "bottom-left"].includes(String(widget.legendPosition ?? ""))
     ? String(widget.legendPosition)
     : "top-right";
@@ -1062,9 +1188,11 @@ function drawXYChart(canvas, seriesList = [], options = null) {
       pointColor: /^#[0-9a-fA-F]{6}$/.test(String(s?.pointColor ?? "")) ? String(s.pointColor) : (/^#[0-9a-fA-F]{6}$/.test(String(s?.color ?? "")) ? String(s.color) : defaultChartSeriesColor(idx)),
       showLine: s?.showLine !== false,
       lineWidth: Number.isFinite(Number(s?.lineWidth)) ? clamp(Number(s.lineWidth), 1, 8) : 2.2,
+      lineAlpha: normalizeChartOpacity(s?.lineAlpha),
       lineStyle: normalizeChartLineStyle(s?.lineStyle),
       pointMode: normalizeChartPointMode(s?.pointMode, s?.showPoints),
-      pointSize: Number.isFinite(Number(s?.pointSize)) ? clamp(Number(s.pointSize), 1, 12) : 2.4,
+      pointSize: Number.isFinite(Number(s?.pointSize)) ? clamp(Number(s.pointSize), 0.1, 12) : 2.4,
+      pointAlpha: normalizeChartOpacity(s?.pointAlpha),
       points: Array.isArray(s?.points)
         ? s.points
           .map((p) => ({ x: Number(p?.x), y: Number(p?.y) }))
@@ -1099,6 +1227,7 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     xAxisLabel: normalizeAxisLabel(options?.xAxisLabel),
     yAxisLabel: normalizeAxisLabel(options?.yAxisLabel),
     showGrid: options?.showGrid !== false,
+    showAxes: options?.showAxes !== false,
     legendPosition: ["none", "top-right", "top-left", "bottom-right", "bottom-left"].includes(String(options?.legendPosition ?? ""))
       ? String(options.legendPosition)
       : "top-right",
@@ -1120,14 +1249,12 @@ function drawXYChart(canvas, seriesList = [], options = null) {
       maxY = Math.max(maxY, p.y);
     });
   });
-  if (cfg.xMin != null && cfg.xMax != null && cfg.xMax > cfg.xMin) {
-    minX = cfg.xMin;
-    maxX = cfg.xMax;
-  }
-  if (cfg.yMin != null && cfg.yMax != null && cfg.yMax > cfg.yMin) {
-    minY = cfg.yMin;
-    maxY = cfg.yMax;
-  }
+  const boundedMinX = cfg.xMin ?? minX;
+  const boundedMaxX = cfg.xMax ?? maxX;
+  const boundedMinY = cfg.yMin ?? minY;
+  const boundedMaxY = cfg.yMax ?? maxY;
+  if (boundedMaxX > boundedMinX) { minX = boundedMinX; maxX = boundedMaxX; }
+  if (boundedMaxY > boundedMinY) { minY = boundedMinY; maxY = boundedMaxY; }
   if (minX === maxX) {
     minX -= 1;
     maxX += 1;
@@ -1182,18 +1309,20 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     const label = formatNumberValue(tick);
     return Math.max(max, ctx.measureText(label).width);
   }, 0);
-  const leftPad = Math.max(30, Math.ceil(maxYLabelWidth) + 14)
-    + (cfg.yAxisLabel ? fontSize + 10 : 0);
-  const rightPad = 24;
-  const topPad = 24;
-  const bottomPad = Math.max(30, fontSize + 19)
-    + (cfg.xAxisLabel ? fontSize + 10 : 0);
+  const leftPad = cfg.showAxes ? Math.max(30, Math.ceil(maxYLabelWidth) + 14)
+    + (cfg.yAxisLabel ? fontSize + 10 : 0) : 8;
+  const rightPad = cfg.showAxes ? 24 : 8;
+  const topPad = cfg.showAxes ? 24 : 8;
+  const bottomPad = cfg.showAxes ? Math.max(30, fontSize + 19)
+    + (cfg.xAxisLabel ? fontSize + 10 : 0) : 8;
   const plotW = Math.max(10, width - leftPad - rightPad);
   const plotH = Math.max(10, height - topPad - bottomPad);
 
-  ctx.strokeStyle = palette.plotBorder;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(leftPad, topPad, plotW, plotH);
+  if (cfg.showAxes) {
+    ctx.strokeStyle = palette.plotBorder;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(leftPad, topPad, plotW, plotH);
+  }
 
   const sx = (x) => leftPad + ((x - minX) / (maxX - minX)) * plotW;
   const sy = (y) => topPad + plotH - ((y - minY) / (maxY - minY)) * plotH;
@@ -1235,16 +1364,18 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     });
   }
 
-  ctx.strokeStyle = palette.axis;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(leftPad, topPad + plotH);
-  ctx.lineTo(leftPad + plotW, topPad + plotH);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(leftPad, topPad);
-  ctx.lineTo(leftPad, topPad + plotH);
-  ctx.stroke();
+  if (cfg.showAxes) {
+    ctx.strokeStyle = palette.axis;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(leftPad, topPad + plotH);
+    ctx.lineTo(leftPad + plotW, topPad + plotH);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(leftPad, topPad);
+    ctx.lineTo(leftPad, topPad + plotH);
+    ctx.stroke();
+  }
 
   ctx.save();
   ctx.beginPath();
@@ -1256,10 +1387,12 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     // plot: dropping samples changes the displayed population (for example,
     // an iterated-function-system fractal). Keep every requested point.
     const linePoints = series.showLine ? sampleSeriesPoints(series.points) : [];
-    ctx.strokeStyle = color;
-    ctx.lineWidth = series.lineWidth;
-    ctx.setLineDash(chartLineDash(series.lineStyle));
     if (series.showLine) {
+      ctx.save();
+      ctx.globalAlpha = series.lineAlpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = series.lineWidth;
+      ctx.setLineDash(chartLineDash(series.lineStyle));
       ctx.beginPath();
       let moved = false;
       linePoints.forEach((p) => {
@@ -1275,6 +1408,7 @@ function drawXYChart(canvas, seriesList = [], options = null) {
       if (moved) {
         ctx.stroke();
       }
+      ctx.restore();
       for (let i = 1; i < linePoints.length; i += 1) {
         const start = linePoints[i - 1];
         const end = linePoints[i];
@@ -1286,8 +1420,9 @@ function drawXYChart(canvas, seriesList = [], options = null) {
         });
       }
     }
-    ctx.setLineDash([]);
     if (series.pointMode !== "none") {
+      ctx.save();
+      ctx.globalAlpha = series.pointAlpha;
       ctx.fillStyle = series.pointColor || color;
       const pointsToDraw = series.pointMode === "last"
         ? [series.points[series.points.length - 1]].filter(Boolean)
@@ -1296,53 +1431,53 @@ function drawXYChart(canvas, seriesList = [], options = null) {
         const x = sx(p.x);
         const y = sy(p.y);
         chartHitTargets.push({ kind: "point", x, y, radius: Math.max(7, series.pointSize + 4), value: p });
-        if (series.pointSize <= 1) {
-          ctx.fillRect(Math.round(x - 1), Math.round(y - 1), 2, 2);
-          return;
-        }
         ctx.beginPath();
         ctx.arc(x, y, series.pointSize, 0, Math.PI * 2);
         ctx.fill();
       });
+      ctx.restore();
     }
   });
   ctx.restore();
 
   // Keep the frame and axes above plotted data: values beyond a fixed range
   // remain clipped to the plot area and cannot overlap ticks or labels.
-  ctx.strokeStyle = palette.plotBorder;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(leftPad, topPad, plotW, plotH);
-  ctx.strokeStyle = palette.axis;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(leftPad, topPad + plotH);
-  ctx.lineTo(leftPad + plotW, topPad + plotH);
-  ctx.moveTo(leftPad, topPad);
-  ctx.lineTo(leftPad, topPad + plotH);
-  ctx.stroke();
+  if (cfg.showAxes) {
+    ctx.strokeStyle = palette.plotBorder;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(leftPad, topPad, plotW, plotH);
+    ctx.strokeStyle = palette.axis;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(leftPad, topPad + plotH);
+    ctx.lineTo(leftPad + plotW, topPad + plotH);
+    ctx.moveTo(leftPad, topPad);
+    ctx.lineTo(leftPad, topPad + plotH);
+    ctx.stroke();
+  }
 
-  ctx.strokeStyle = palette.tick;
-  ctx.lineWidth = 1;
-  xTicks.forEach((tick) => {
+  if (cfg.showAxes) {
+    ctx.strokeStyle = palette.tick;
+    ctx.lineWidth = 1;
+    xTicks.forEach((tick) => {
     const x = sx(tick);
     ctx.beginPath();
     ctx.moveTo(x, topPad + plotH);
     ctx.lineTo(x, topPad + plotH + 4);
     ctx.stroke();
-  });
-  yTicks.forEach((tick) => {
+    });
+    yTicks.forEach((tick) => {
     const y = sy(tick);
     ctx.beginPath();
     ctx.moveTo(leftPad - 4, y);
     ctx.lineTo(leftPad, y);
     ctx.stroke();
-  });
+    });
 
-  ctx.fillStyle = palette.text;
-  ctx.textBaseline = "top";
-  ctx.textAlign = "center";
-  xTicks.forEach((tick, index) => {
+    ctx.fillStyle = palette.text;
+    ctx.textBaseline = "top";
+    ctx.textAlign = "center";
+    xTicks.forEach((tick, index) => {
     const label = formatNumberValue(tick);
     const x = sx(tick);
     if (index === 0) {
@@ -1355,9 +1490,9 @@ function drawXYChart(canvas, seriesList = [], options = null) {
       ctx.textAlign = "center";
       ctx.fillText(label, x, topPad + plotH + 8);
     }
-  });
-  ctx.textAlign = "right";
-  yTicks.forEach((tick, index) => {
+    });
+    ctx.textAlign = "right";
+    yTicks.forEach((tick, index) => {
     const label = formatNumberValue(tick);
     const y = sy(tick);
     if (index === 0) {
@@ -1367,14 +1502,14 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     } else {
       ctx.fillText(label, leftPad - 8, y - 6);
     }
-  });
+    });
 
-  if (cfg.xAxisLabel) {
+    if (cfg.xAxisLabel) {
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     ctx.fillText(cfg.xAxisLabel, leftPad + plotW / 2, height - 3);
-  }
-  if (cfg.yAxisLabel) {
+    }
+    if (cfg.yAxisLabel) {
     ctx.save();
     ctx.translate(Math.max(fontSize, 11), topPad + plotH / 2);
     ctx.rotate(-Math.PI / 2);
@@ -1382,6 +1517,7 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     ctx.textBaseline = "middle";
     ctx.fillText(cfg.yAxisLabel, 0, 0);
     ctx.restore();
+    }
   }
 
   const legendSeries = [];
@@ -1509,8 +1645,9 @@ function drawBarPlot(canvas, seriesList = [], options = {}) {
   const fontSize = Math.max(8, Number(options.fontSize) || 11);
   const xAxisLabel = normalizeAxisLabel(options.xAxisLabel);
   const yAxisLabel = normalizeAxisLabel(options.yAxisLabel);
-  const left = 42 + (yAxisLabel ? fontSize + 10 : 0); const top = 18; const right = 18;
-  const bottom = 30 + (xAxisLabel ? fontSize + 10 : 0);
+  const showAxes = options.showAxes !== false;
+  const left = showAxes ? 42 + (yAxisLabel ? fontSize + 10 : 0) : 8; const top = showAxes ? 18 : 8; const right = showAxes ? 18 : 8;
+  const bottom = showAxes ? 30 + (xAxisLabel ? fontSize + 10 : 0) : 8;
   const plotW = Math.max(10, canvas.width - left - right); const plotH = Math.max(10, canvas.height - top - bottom);
   const sx = (value) => left + ((value - minX) / (maxX - minX)) * plotW;
   const sy = (value) => top + plotH - ((value - minY) / (maxY - minY)) * plotH;
@@ -1518,8 +1655,11 @@ function drawBarPlot(canvas, seriesList = [], options = {}) {
     ctx.strokeStyle = palette.grid; ctx.lineWidth = 1;
     for (let i = 1; i < 5; i += 1) { const y = top + plotH * i / 5; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke(); }
   }
-  ctx.strokeStyle = palette.axis; ctx.lineWidth = 1.2; ctx.strokeRect(left, top, plotW, plotH);
-  const zeroY = sy(0); ctx.beginPath(); ctx.moveTo(left, zeroY); ctx.lineTo(left + plotW, zeroY); ctx.stroke();
+  const zeroY = sy(0);
+  if (showAxes) {
+    ctx.strokeStyle = palette.axis; ctx.lineWidth = 1.2; ctx.strokeRect(left, top, plotW, plotH);
+    ctx.beginPath(); ctx.moveTo(left, zeroY); ctx.lineTo(left + plotW, zeroY); ctx.stroke();
+  }
   const width = Math.max(2, Math.min(plotW / Math.max(1, bars.length) * widthFactor, Math.abs(sx(uniqueX[0] + spacing * widthFactor) - sx(uniqueX[0]))));
   const chartHitTargets = [];
   ctx.save();
@@ -1536,27 +1676,31 @@ function drawBarPlot(canvas, seriesList = [], options = {}) {
     chartHitTargets.push({ left, top, width, height, value: bar.y });
   });
   ctx.restore();
-  ctx.strokeStyle = palette.axis;
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(left, top, plotW, plotH);
-  ctx.beginPath();
-  ctx.moveTo(left, zeroY);
-  ctx.lineTo(left + plotW, zeroY);
-  ctx.stroke();
+  if (showAxes) {
+    ctx.strokeStyle = palette.axis;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(left, top, plotW, plotH);
+    ctx.beginPath();
+    ctx.moveTo(left, zeroY);
+    ctx.lineTo(left + plotW, zeroY);
+    ctx.stroke();
+  }
   ctx.fillStyle = palette.text; ctx.font = `${fontSize}px sans-serif`;
   const xLabels = new Map((Array.isArray(options.xTickLabels) ? options.xTickLabels : []).map((entry) => [Number(entry?.value), String(entry?.label ?? "")]).filter(([value, label]) => Number.isFinite(value) && label));
-  if (options.showXTicks !== false) {
+  if (showAxes && options.showXTicks !== false) {
     ctx.textAlign = "center";
     uniqueX.forEach((value) => { ctx.fillText(xLabels.get(value) || formatNumberValue(value), sx(value), canvas.height - (xAxisLabel ? fontSize + 11 : 8)); });
   }
-  ctx.textAlign = "right"; ctx.fillText(formatNumberValue(maxY), left - 7, top + 7); ctx.fillText(formatNumberValue(minY), left - 7, top + plotH);
-  if (xAxisLabel) {
+  if (showAxes) {
+    ctx.textAlign = "right"; ctx.fillText(formatNumberValue(maxY), left - 7, top + 7); ctx.fillText(formatNumberValue(minY), left - 7, top + plotH);
+  }
+  if (showAxes && xAxisLabel) {
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     ctx.fillText(xAxisLabel, left + plotW / 2, canvas.height - 3);
     ctx.textBaseline = "alphabetic";
   }
-  if (yAxisLabel) {
+  if (showAxes && yAxisLabel) {
     ctx.save();
     ctx.translate(Math.max(fontSize, 11), top + plotH / 2);
     ctx.rotate(-Math.PI / 2);
@@ -1571,6 +1715,85 @@ function drawBarPlot(canvas, seriesList = [], options = {}) {
     }
     const target = chartHitTargets.find((bar) => x >= bar.left && x <= bar.left + bar.width && y >= bar.top && y <= bar.top + bar.height);
     return target ? formatNumberValue(target.value) : "";
+  };
+}
+
+function histogramValues(value) {
+  const numeric = (entry) => entry != null && String(entry).trim() !== "" && Number.isFinite(Number(entry));
+  if (Array.isArray(value)) return value.flat(Infinity).filter(numeric).map(Number);
+  return numeric(value) ? [Number(value)] : [];
+}
+
+function histogramData(values, bins = 20, requestedMin = null, requestedMax = null) {
+  const samples = histogramValues(values);
+  if (!samples.length) return null;
+  const explicit = (value) => value != null && String(value).trim() !== "" && Number.isFinite(Number(value));
+  let min = explicit(requestedMin) ? Number(requestedMin) : Math.min(...samples);
+  let max = explicit(requestedMax) ? Number(requestedMax) : Math.max(...samples);
+  if (min === max) { min -= 0.5; max += 0.5; }
+  if (max < min) [min, max] = [max, min];
+  const count = Math.min(200, Math.max(1, Math.round(Number(bins) || 20)));
+  const width = (max - min) / count;
+  const data = Array.from({ length: count }, (_, index) => ({ x0: min + index * width, x1: min + (index + 1) * width, count: 0 }));
+  samples.forEach((value) => {
+    if (value < min || value > max) return;
+    data[Math.min(count - 1, Math.floor((value - min) / width))].count += 1;
+  });
+  return { min, max, bins: data };
+}
+
+function drawHistogram(canvas, values, options = {}) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  canvas.__dsgraphChartHitTest = () => "";
+  const palette = canvasThemePalette();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = palette.background;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const data = histogramData(values, options.histogramBins, options.xMin, options.xMax);
+  if (!data) return;
+  const fontSize = Math.max(8, Number(options.fontSize) || 11);
+  const xAxisLabel = normalizeAxisLabel(options.xAxisLabel);
+  const yAxisLabel = normalizeAxisLabel(options.yAxisLabel);
+  const showAxes = options.showAxes !== false;
+  const left = showAxes ? 42 + (yAxisLabel ? fontSize + 10 : 0) : 8;
+  const top = showAxes ? 18 : 8; const right = showAxes ? 18 : 8;
+  const bottom = showAxes ? 30 + (xAxisLabel ? fontSize + 10 : 0) : 8;
+  const plotW = Math.max(10, canvas.width - left - right); const plotH = Math.max(10, canvas.height - top - bottom);
+  const maxCount = Math.max(1, ...data.bins.map((bin) => bin.count));
+  const sx = (value) => left + ((value - data.min) / (data.max - data.min)) * plotW;
+  const sy = (value) => top + plotH - (value / maxCount) * plotH;
+  if (options.showGrid !== false) {
+    ctx.strokeStyle = palette.grid; ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i += 1) { const y = top + plotH * i / 5; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke(); }
+  }
+  const hitTargets = [];
+  ctx.save(); ctx.beginPath(); ctx.rect(left, top, plotW, plotH); ctx.clip();
+  data.bins.forEach((bin) => {
+    const x = sx(bin.x0); const width = Math.max(1, sx(bin.x1) - x - 1);
+    const y = sy(bin.count); const height = top + plotH - y;
+    ctx.fillStyle = options.histogramColor || defaultChartSeriesColor(0);
+    ctx.fillRect(x, y, width, height);
+    if (Number(options.histogramBorderWidth) > 0) {
+      ctx.strokeStyle = options.histogramBorderColor || "#ffffff";
+      ctx.lineWidth = Number(options.histogramBorderWidth);
+      ctx.strokeRect(x, y, width, height);
+    }
+    hitTargets.push({ x, y, width, height, bin });
+  });
+  ctx.restore();
+  if (showAxes) {
+    ctx.strokeStyle = palette.axis; ctx.lineWidth = 1.2; ctx.strokeRect(left, top, plotW, plotH);
+    ctx.fillStyle = palette.text; ctx.font = `${fontSize}px sans-serif`;
+    ctx.textAlign = "right"; ctx.fillText(formatNumberValue(maxCount), left - 7, top + 7); ctx.fillText("0", left - 7, top + plotH);
+    ctx.textAlign = "center";
+    for (let i = 0; i <= 4; i += 1) ctx.fillText(formatNumberValue(data.min + ((data.max - data.min) * i) / 4), left + (plotW * i) / 4, canvas.height - (xAxisLabel ? fontSize + 11 : 8));
+    if (xAxisLabel) { ctx.textBaseline = "bottom"; ctx.fillText(xAxisLabel, left + plotW / 2, canvas.height - 3); ctx.textBaseline = "alphabetic"; }
+    if (yAxisLabel) { ctx.save(); ctx.translate(Math.max(fontSize, 11), top + plotH / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(yAxisLabel, 0, 0); ctx.restore(); }
+  }
+  canvas.__dsgraphChartHitTest = (x, y) => {
+    const target = hitTargets.find((bin) => x >= bin.x && x <= bin.x + bin.width && y >= bin.y && y <= bin.y + bin.height);
+    return target ? `${formatNumberValue(target.bin.x0)}–${formatNumberValue(target.bin.x1)}: ${formatNumberValue(target.bin.count)}` : "";
   };
 }
 
@@ -1983,6 +2206,8 @@ function renderMatrixSurface(body, widget, matrix) {
 }
 
 function widgetDefaultTitle(widget) {
+  if (widget.type === "histogram") return t("widget.histogramTitle", { id: widget.id });
+
   if (widget.type === "barplot") {
     return t("widget.barPlotTitle", { id: widget.id });
   }
@@ -1991,6 +2216,9 @@ function widgetDefaultTitle(widget) {
   }
   if (widget.type === "matrix") {
     return t("widget.matrixTitle", { id: widget.id });
+  }
+  if (widget.type === "network") {
+    return t("widget.networkTitle", { id: widget.id });
   }
   if (widget.type === "slider") {
     return t("widget.sliderTitle", { id: widget.id });
@@ -2015,7 +2243,7 @@ function widgetDefaultTitle(widget) {
 
 function widgetTitleBindingLabel(widget) {
   const source = String(widget?.source ?? "").trim();
-  if (["slider", "select", "button", "dpad", "text", "led", "matrix"].includes(widget?.type)) {
+  if (["slider", "select", "button", "dpad", "text", "led", "matrix", "network", "histogram"].includes(widget?.type)) {
     return source;
   }
   if (widget?.type === "table") {
@@ -2042,14 +2270,14 @@ function widgetTitleBindingLabel(widget) {
 
 function widgetDisplayTitle(widget) {
   const custom = String(widget.customTitle ?? "").trim();
-  const binding = widgetTitleBindingLabel(widget);
-  if (custom && binding) {
-    return `${custom} · ${binding}`;
+  if (custom) {
+    return custom;
   }
+  const binding = widgetTitleBindingLabel(widget);
   if (binding) {
     return binding;
   }
-  return custom || widgetDefaultTitle(widget);
+  return widgetDefaultTitle(widget);
 }
 
 function widgetDisplayedTableColumns(widget, nodeMap = buildNodeNameMap()) {
@@ -2454,6 +2682,301 @@ function renderMatrixWidgetBody(body, widget, nodeMap = buildNodeNameMap()) {
   }
 }
 
+function networkMatrix(value) {
+  if (!Array.isArray(value) || value.length === 0 || !value.every((row) => Array.isArray(row) && row.length === value.length)) return null;
+  return value.every((row) => row.every((cell) => Number.isFinite(Number(cell)) && Number(cell) >= 0))
+    ? value.map((row) => row.map(Number))
+    : null;
+}
+
+function normalizeNetworkPositions(points, width, height, padding = 30) {
+  if (points.length <= 1) return [{ x: width / 2, y: height / 2 }];
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs); const maxX = Math.max(...xs);
+  const minY = Math.min(...ys); const maxY = Math.max(...ys);
+  const spanX = Math.max(1, maxX - minX); const spanY = Math.max(1, maxY - minY);
+  return points.map((point) => ({
+    x: padding + ((point.x - minX) * Math.max(1, width - padding * 2)) / spanX,
+    y: padding + ((point.y - minY) * Math.max(1, height - padding * 2)) / spanY,
+  }));
+}
+
+function stabilizeNetworkPositions(points, width, height) {
+  if (points.length <= 1) return [{ x: width / 2, y: height / 2 }];
+  const center = { x: width / 2, y: height / 2 };
+  const middle = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const anchor = { x: middle(points.map((point) => point.x)), y: middle(points.map((point) => point.y)) };
+  const distances = points.map((point) => Math.hypot(point.x - anchor.x, point.y - anchor.y));
+  const medianDistance = [...distances].sort((a, b) => a - b)[Math.floor(distances.length / 2)];
+  const maximumRadius = Math.min(width, height) * 0.46;
+  const outlierRadius = Math.min(maximumRadius, Math.max(28, medianDistance * 2.5));
+  return points.map((point) => ({
+    x: center.x + (point.x - anchor.x) * Math.min(1, outlierRadius / Math.max(1, Math.hypot(point.x - anchor.x, point.y - anchor.y))),
+    y: center.y + (point.y - anchor.y) * Math.min(1, outlierRadius / Math.max(1, Math.hypot(point.x - anchor.x, point.y - anchor.y))),
+  }));
+}
+
+function fillNetworkPositions(points, width, height, marginRatio = 0.035) {
+  if (points.length <= 1) return [{ x: width / 2, y: height / 2 }];
+  const xs = points.map((point) => point.x); const ys = points.map((point) => point.y);
+  const minX = Math.min(...xs); const maxX = Math.max(...xs);
+  const minY = Math.min(...ys); const maxY = Math.max(...ys);
+  const spanX = maxX - minX; const spanY = maxY - minY;
+  const paddingX = width * marginRatio; const paddingY = height * marginRatio;
+  return points.map((point) => ({
+    x: spanX < 1 ? width / 2 : paddingX + ((point.x - minX) * (width - paddingX * 2)) / spanX,
+    y: spanY < 1 ? height / 2 : paddingY + ((point.y - minY) * (height - paddingY * 2)) / spanY,
+  }));
+}
+
+function networkUndirectedDistances(matrix) {
+  const count = matrix.length;
+  const distances = Array.from({ length: count }, (_, i) => Array.from({ length: count }, (_, j) => (i === j ? 0 : Infinity)));
+  matrix.forEach((row, i) => row.forEach((weight, j) => { if (weight > 0) distances[i][j] = distances[j][i] = 1; }));
+  for (let via = 0; via < count; via += 1) {
+    for (let from = 0; from < count; from += 1) {
+      for (let to = 0; to < count; to += 1) distances[from][to] = Math.min(distances[from][to], distances[from][via] + distances[via][to]);
+    }
+  }
+  const maximum = Math.max(1, ...distances.flat().filter(Number.isFinite));
+  return distances.map((row) => row.map((distance) => Number.isFinite(distance) ? distance : maximum + 1));
+}
+
+function kamadaKawaiPositions(matrix, width, height) {
+  const count = matrix.length;
+  const distances = networkUndirectedDistances(matrix);
+  const initialRadius = Math.max(20, Math.min(width, height) * 0.3);
+  const points = Array.from({ length: count }, (_, index) => ({
+    x: width / 2 + initialRadius * Math.cos(-Math.PI / 2 + (index * 2 * Math.PI) / Math.max(count, 1)),
+    y: height / 2 + initialRadius * Math.sin(-Math.PI / 2 + (index * 2 * Math.PI) / Math.max(count, 1)),
+  }));
+  const ideal = Math.max(28, Math.min(width, height) / Math.max(3, count));
+  // ponytail: bounded O(n²) relaxation; use a worker only if very large networks become a measured problem.
+  for (let iteration = 0; iteration < 80; iteration += 1) {
+    const shifts = points.map(() => ({ x: 0, y: 0 }));
+    for (let from = 0; from < count; from += 1) for (let to = from + 1; to < count; to += 1) {
+      const dx = points[to].x - points[from].x;
+      const dy = points[to].y - points[from].y;
+      const length = Math.max(1, Math.hypot(dx, dy));
+      const desired = ideal * distances[from][to];
+      const force = ((length - desired) / Math.max(1, distances[from][to] ** 2)) * 0.045;
+      const x = (dx / length) * force; const y = (dy / length) * force;
+      shifts[from].x -= x; shifts[from].y -= y;
+      shifts[to].x += x; shifts[to].y += y;
+    }
+    points.forEach((point, index) => { point.x += shifts[index].x; point.y += shifts[index].y; });
+  }
+  return fillNetworkPositions(stabilizeNetworkPositions(points, width, height), width, height);
+}
+
+function sugiyamaPositions(matrix, width, height) {
+  const count = matrix.length;
+  const inDegree = matrix.map(() => 0);
+  matrix.forEach((row) => row.forEach((weight, to) => { if (weight > 0) inDegree[to] += 1; }));
+  const queue = inDegree.map((value, index) => value === 0 ? index : -1).filter((index) => index >= 0);
+  const ranks = Array(count).fill(0);
+  const visited = Array(count).fill(false);
+  while (queue.length) {
+    const from = queue.shift();
+    visited[from] = true;
+    matrix[from].forEach((weight, to) => {
+      if (!(weight > 0)) return;
+      ranks[to] = Math.max(ranks[to], ranks[from] + 1);
+      inDegree[to] -= 1;
+      if (inDegree[to] === 0) queue.push(to);
+    });
+  }
+  const nextRank = Math.max(0, ...ranks) + 1;
+  visited.forEach((value, index) => { if (!value) ranks[index] = nextRank; });
+  const layers = [];
+  ranks.forEach((rank, index) => { (layers[rank] ||= []).push(index); });
+  return normalizeNetworkPositions(Array.from({ length: count }, (_, index) => {
+    const layer = layers[ranks[index]];
+    const order = layer.indexOf(index);
+    return { x: order, y: ranks[index] };
+  }), width, height);
+}
+
+function radialPositions(matrix, width, height) {
+  const count = matrix.length;
+  const distances = networkUndirectedDistances(matrix)[0];
+  const rings = [];
+  distances.forEach((distance, index) => { (rings[distance] ||= []).push(index); });
+  const ringStep = Math.max(28, Math.min(width, height) / (2 * Math.max(1, rings.length - 1)));
+  const center = { x: width / 2, y: height / 2 };
+  const positions = Array(count);
+  rings.forEach((ring, distance) => ring?.forEach((index, order) => {
+    if (distance === 0) positions[index] = center;
+    else {
+      const angle = -Math.PI / 2 + (order * 2 * Math.PI) / ring.length;
+      positions[index] = { x: center.x + distance * ringStep * Math.cos(angle), y: center.y + distance * ringStep * Math.sin(angle) };
+    }
+  }));
+  return fillNetworkPositions(stabilizeNetworkPositions(positions, width, height), width, height);
+}
+
+function springPositions(matrix, width, height) {
+  const count = matrix.length;
+  if (count <= 1) return [{ x: width / 2, y: height / 2 }];
+  const radius = Math.max(20, Math.min(width, height) * 0.3);
+  const points = Array.from({ length: count }, (_, index) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
+    return { x: width / 2 + radius * Math.cos(angle), y: height / 2 + radius * Math.sin(angle) };
+  });
+  const idealDistance = Math.max(24, Math.min(width, height) / Math.sqrt(count + 1));
+  // ponytail: deterministic, bounded Fruchterman–Reingold relaxation; move this off-thread only for measured large-graph cases.
+  for (let iteration = 0; iteration < 70; iteration += 1) {
+    const shift = points.map(() => ({ x: 0, y: 0 }));
+    for (let from = 0; from < count; from += 1) for (let to = from + 1; to < count; to += 1) {
+      const dx = points[to].x - points[from].x; const dy = points[to].y - points[from].y;
+      const distance = Math.max(1, Math.hypot(dx, dy)); const ux = dx / distance; const uy = dy / distance;
+      const repel = (idealDistance * idealDistance) / distance;
+      shift[from].x -= ux * repel; shift[from].y -= uy * repel;
+      shift[to].x += ux * repel; shift[to].y += uy * repel;
+      const weight = Math.max(matrix[from][to], matrix[to][from]);
+      if (weight > 0) {
+        const attract = ((distance * distance) / idealDistance) * Math.sqrt(weight);
+        shift[from].x += ux * attract; shift[from].y += uy * attract;
+        shift[to].x -= ux * attract; shift[to].y -= uy * attract;
+      }
+    }
+    const temperature = idealDistance * (1 - iteration / 70) * 0.12;
+    points.forEach((point, index) => {
+      const magnitude = Math.max(1, Math.hypot(shift[index].x, shift[index].y));
+      point.x += (shift[index].x / magnitude) * Math.min(magnitude, temperature);
+      point.y += (shift[index].y / magnitude) * Math.min(magnitude, temperature);
+    });
+  }
+  return fillNetworkPositions(stabilizeNetworkPositions(points, width, height), width, height);
+}
+
+function networkNodePositions(count, width, height, layout, zoom, matrix = null) {
+  const center = { x: width / 2, y: height / 2 };
+  const safeMatrix = Array.isArray(matrix) && matrix.length === count ? matrix : Array.from({ length: count }, () => Array(count).fill(0));
+  let positions;
+  if (layout === "kamada-kawai") positions = kamadaKawaiPositions(safeMatrix, width, height);
+  else if (layout === "sugiyama") positions = sugiyamaPositions(safeMatrix, width, height);
+  else if (layout === "radial") positions = radialPositions(safeMatrix, width, height);
+  else if (layout === "spring") positions = springPositions(safeMatrix, width, height);
+  else {
+    const radius = Math.max(20, Math.min(width, height) * 0.34);
+    positions = Array.from({ length: count }, (_, index) => {
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(count, 1);
+      return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
+    });
+  }
+  return positions.map((node) => ({
+    x: center.x + (node.x - center.x) * zoom,
+    y: center.y + (node.y - center.y) * zoom,
+  }));
+}
+
+function networkNodeDisplayRadius(widget, incomingDegree) {
+  return widget.networkScaleNodesByInDegree
+    ? widget.networkNodeRadius * (1 + 0.22 * (Math.max(0, incomingDegree) ** widget.networkNodeDegreeExponent))
+    : widget.networkNodeRadius;
+}
+
+function drawNetworkCanvas(canvas, matrix, widget) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const width = canvas.width;
+  const height = canvas.height;
+  const count = matrix.length;
+  const nodes = networkNodePositions(count, width, height, widget.networkLayout, widget.networkZoom, matrix);
+  const incoming = Array.from({ length: count }, (_, to) => matrix.reduce((total, row) => total + (row[to] > 0 ? 1 : 0), 0));
+  const nodeRadius = (index) => networkNodeDisplayRadius(widget, incoming[index]);
+  const maxWeight = Math.max(1, ...matrix.flat());
+  ctx.clearRect(0, 0, width, height);
+  matrix.forEach((row, from) => row.forEach((weight, to) => {
+    if (!(weight > 0)) return;
+    const a = nodes[from];
+    const b = nodes[to];
+    const lineWidth = widget.networkLinkWidth * (1 + 6 * Math.sqrt(weight / maxWeight));
+    ctx.strokeStyle = widget.networkLinkColor;
+    ctx.fillStyle = widget.networkLinkColor;
+    ctx.globalAlpha = widget.networkLinkAlpha;
+    ctx.lineWidth = lineWidth;
+    if (from === to) {
+      ctx.beginPath();
+      ctx.arc(a.x + nodeRadius(from) * 0.8, a.y - nodeRadius(from), nodeRadius(from) + lineWidth, 0.15, Math.PI * 1.8);
+      ctx.stroke();
+      return;
+    }
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const ux = dx / distance;
+    const uy = dy / distance;
+    const start = { x: a.x + ux * nodeRadius(from), y: a.y + uy * nodeRadius(from) };
+    const end = { x: b.x - ux * (nodeRadius(to) + 4), y: b.y - uy * (nodeRadius(to) + 4) };
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+    const angle = Math.atan2(dy, dx);
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(end.x - 8 * Math.cos(angle - 0.42), end.y - 8 * Math.sin(angle - 0.42));
+    ctx.lineTo(end.x - 8 * Math.cos(angle + 0.42), end.y - 8 * Math.sin(angle + 0.42));
+    ctx.closePath();
+    ctx.fill();
+  }));
+  ctx.globalAlpha = widget.networkNodeAlpha;
+  nodes.forEach((node, index) => {
+    ctx.fillStyle = widget.networkNodeFill;
+    ctx.strokeStyle = widget.networkNodeStroke;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, nodeRadius(index), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (widget.networkShowLabels) {
+      ctx.fillStyle = document.body.classList.contains("ui-minimalist-night") ? "#f8fafc" : "#1f2937";
+      ctx.font = "12px Geist, Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(index), node.x, node.y);
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
+function renderNetworkWidgetBody(body, widget, nodeMap = buildNodeNameMap()) {
+  body.innerHTML = "";
+  sanitizeNetworkWidgetOptions(widget);
+  const matrix = networkMatrix(nodeMap.get(widget.source)?.computedValue);
+  if (!widget.source || !nodeMap.has(widget.source)) {
+    body.append(Object.assign(document.createElement("div"), { className: "empty-props", textContent: t("widget.networkEmpty") }));
+    return;
+  }
+  if (!matrix) {
+    body.append(Object.assign(document.createElement("div"), { className: "empty-props error", textContent: t("widget.networkInvalid") }));
+    return;
+  }
+  const controls = document.createElement("div");
+  controls.className = "network-widget-controls";
+  [["−", -0.2, "widget.networkZoomOut"], ["+", 0.2, "widget.networkZoomIn"]].forEach(([label, delta, tooltip]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-label", t(tooltip));
+    setTooltipText(button, t(tooltip));
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      runWidgetAction(() => { widget.networkZoom = clamp(widget.networkZoom + delta, 0.4, 4); });
+    });
+    controls.appendChild(button);
+  });
+  const canvas = document.createElement("canvas");
+  canvas.className = "network-widget-canvas";
+  canvas.width = Math.max(180, Math.floor(widget.width - 18));
+  canvas.height = Math.max(120, Math.floor(widget.height - 72));
+  drawNetworkCanvas(canvas, matrix, widget);
+  body.append(controls, canvas);
+}
+
 function renderTableWidgetBody(body, widget, nodeMap = buildNodeNameMap()) {
   body.innerHTML = "";
   sanitizeTableWidgetOptions(widget);
@@ -2624,9 +3147,11 @@ function refreshChartWidgetRuntimeBody(root, widget, nodeMap = buildNodeNameMap(
         pointColor: pair.pointColor,
         showLine: pair.showLine,
         lineWidth: pair.lineWidth,
+        lineAlpha: pair.lineAlpha,
         lineStyle: pair.lineStyle,
         pointMode: pair.pointMode,
         pointSize: pair.pointSize,
+        pointAlpha: pair.pointAlpha,
         points: series.points || [],
       })));
     }
@@ -2640,20 +3165,60 @@ function refreshChartWidgetRuntimeBody(root, widget, nodeMap = buildNodeNameMap(
         pointColor: pair.pointColor,
         showLine: pair.showLine,
         lineWidth: pair.lineWidth,
+        lineAlpha: pair.lineAlpha,
         lineStyle: pair.lineStyle,
         pointMode: pair.pointMode === "last" ? "all" : pair.pointMode,
         pointSize: pair.pointSize,
+        pointAlpha: pair.pointAlpha,
         points: series.points || [],
       })));
     }
     return out;
   });
   if (widget.type === "barplot") {
-    drawBarPlot(canvas, barPlotSeries(widget, nodeMap), widget);
+    drawBarPlot(canvas, barPlotSeries(widget, nodeMap), resolvedChartOptions(widget, nodeMap));
   } else {
-    drawXYChart(canvas, seriesList, widget);
+    drawXYChart(canvas, seriesList, resolvedChartOptions(widget, nodeMap));
   }
   installChartValueTooltip(canvas, canvas.parentElement);
+}
+
+function renderHistogramWidgetBody(body, widget, nodeMap = buildNodeNameMap()) {
+  body.innerHTML = "";
+  sanitizeHistogramWidgetOptions(widget);
+  const sourceNode = nodeMap.get(widget.source);
+  if (!sourceNode || !widget.source) {
+    const message = document.createElement("div");
+    message.className = "empty-props";
+    message.textContent = t("widget.histogramEmpty");
+    body.appendChild(message);
+    return;
+  }
+  if (sourceNode.computedError) {
+    const message = document.createElement("div");
+    message.className = "empty-props error";
+    message.textContent = t("text.valueError", { reason: evalReasonText(sourceNode.computedError) });
+    body.appendChild(message);
+    return;
+  }
+  const values = histogramValues(sourceNode.computedValue);
+  if (!values.length) {
+    const message = document.createElement("div");
+    message.className = "empty-props";
+    message.textContent = t("widget.histogramEmpty");
+    body.appendChild(message);
+    return;
+  }
+  const canvasWrap = document.createElement("div");
+  canvasWrap.className = "xy-chart-canvas-wrap";
+  const canvas = document.createElement("canvas");
+  canvas.className = "xy-chart-canvas";
+  canvas.width = Math.max(140, Math.floor(widget.width - 18));
+  canvas.height = Math.max(100, Math.floor(widget.height - 52));
+  drawHistogram(canvas, values, { ...resolvedChartOptions(widget, nodeMap), histogramBins: widget.histogramBins, histogramColor: widget.histogramColor, histogramBorderColor: widget.histogramBorderColor, histogramBorderWidth: widget.histogramBorderWidth });
+  canvasWrap.appendChild(canvas);
+  installChartValueTooltip(canvas, canvasWrap);
+  body.appendChild(canvasWrap);
 }
 
 function refreshSliderWidgetRuntimeBody(root, widget) {
@@ -2786,6 +3351,10 @@ function refreshRuntimeWidgetContents(excludeWidgetId = null) {
       refreshTableWidgetRuntimeBody(root, widget, nodeMap);
     } else if (widget.type === "matrix") {
       refreshMatrixWidgetRuntimeBody(root, widget, nodeMap);
+    } else if (widget.type === "network") {
+      renderNetworkWidgetBody(root.querySelector(".value-widget-body"), widget, nodeMap);
+    } else if (widget.type === "histogram") {
+      renderHistogramWidgetBody(root.querySelector(".value-widget-body"), widget, nodeMap);
     } else if (widget.type === "xychart" || widget.type === "barplot") {
       refreshChartWidgetRuntimeBody(root, widget, nodeMap);
     } else if (widget.type === "slider") {
@@ -2878,7 +3447,7 @@ function renderWidgets() {
   };
 
   graph.widgets.forEach((widget) => {
-    if (widget.type !== "table" && widget.type !== "xychart" && widget.type !== "barplot" && widget.type !== "slider" && widget.type !== "matrix" && widget.type !== "button" && widget.type !== "dpad" && widget.type !== "led" && widget.type !== "select" && widget.type !== "text") {
+    if (widget.type !== "table" && widget.type !== "xychart" && widget.type !== "barplot" && widget.type !== "histogram" && widget.type !== "slider" && widget.type !== "matrix" && widget.type !== "network" && widget.type !== "button" && widget.type !== "dpad" && widget.type !== "led" && widget.type !== "select" && widget.type !== "text") {
       return;
     }
     if (typeof isDashboardItemVisible === "function" && !isDashboardItemVisible(widget)) {
@@ -2890,6 +3459,10 @@ function renderWidgets() {
       sanitizeTableWidgetOptions(widget);
     } else if (widget.type === "matrix") {
       sanitizeMatrixWidgetOptions(widget);
+    } else if (widget.type === "network") {
+      sanitizeNetworkWidgetOptions(widget);
+    } else if (widget.type === "histogram") {
+      sanitizeHistogramWidgetOptions(widget);
     } else if (widget.type === "xychart" || widget.type === "barplot") {
       sanitizeWidgetXYPairs(widget);
       sanitizeXYChartOptions(widget);
@@ -3059,8 +3632,12 @@ function renderWidgets() {
       renderTableWidgetBody(body, widget);
     } else if (widget.type === "matrix") {
       renderMatrixWidgetBody(body, widget);
+    } else if (widget.type === "network") {
+      renderNetworkWidgetBody(body, widget);
     } else if (widget.type === "led") {
       renderLedWidgetBody(body, widget);
+    } else if (widget.type === "histogram") {
+      renderHistogramWidgetBody(body, widget);
     } else if (widget.type === "xychart" || widget.type === "barplot") {
       const canvasWrap = document.createElement("div");
       canvasWrap.className = "xy-chart-canvas-wrap";
@@ -3091,9 +3668,11 @@ function renderWidgets() {
             pointColor: pair.pointColor,
             showLine: pair.showLine,
             lineWidth: pair.lineWidth,
+            lineAlpha: pair.lineAlpha,
             lineStyle: pair.lineStyle,
             pointMode: pair.pointMode,
             pointSize: pair.pointSize,
+            pointAlpha: pair.pointAlpha,
             points: series.points || [],
           })));
         }
@@ -3107,18 +3686,20 @@ function renderWidgets() {
             pointColor: pair.pointColor,
             showLine: pair.showLine,
             lineWidth: pair.lineWidth,
+            lineAlpha: pair.lineAlpha,
             lineStyle: pair.lineStyle,
             pointMode: pair.pointMode === "last" ? "all" : pair.pointMode,
             pointSize: pair.pointSize,
+            pointAlpha: pair.pointAlpha,
             points: series.points || [],
           })));
         }
         return out;
       });
       if (widget.type === "barplot") {
-        drawBarPlot(canvas, seriesList, widget);
+        drawBarPlot(canvas, seriesList, resolvedChartOptions(widget));
       } else {
-        drawXYChart(canvas, seriesList, widget);
+        drawXYChart(canvas, seriesList, resolvedChartOptions(widget));
       }
       canvasWrap.appendChild(canvas);
       installChartValueTooltip(canvas, canvasWrap);
@@ -3239,6 +3820,11 @@ function renderWidgets() {
       });
 
       sliderWrap.appendChild(rangeLine);
+      sliderWrap.addEventListener("pointerdown", (evt) => {
+        if (evt.target.closest("input")) return;
+        evt.stopPropagation();
+        if (startWidgetDrag(widget, evt)) render();
+      });
       body.appendChild(sliderWrap);
     } else if (widget.type === "select") {
       const selectWrap = document.createElement("div");
@@ -3451,6 +4037,14 @@ function renderWidgets() {
       body.appendChild(pad);
     } else if (widget.type === "text") {
       renderTextWidgetBody(body, widget);
+    }
+
+    if (widget.type === "network") {
+      body.addEventListener("pointerdown", (evt) => {
+        if (evt.target.closest("button")) return;
+        evt.stopPropagation();
+        if (startWidgetDrag(widget, evt)) render();
+      });
     }
 
     const resize = document.createElement("div");
@@ -3800,6 +4394,14 @@ function openBackgroundContextMenu(evt) {
       },
     },
     {
+      label: t("context.bg.newNetworkWidget"),
+      icon: "◌",
+      action: () => {
+        runWidgetAction(() => addNetworkWidget({ x: p.x, y: p.y }));
+        setStatusKey("status.widgetNetworkCreated");
+      },
+    },
+    {
       label: t("context.bg.newTableWidget"),
       icon: "▤",
       action: () => {
@@ -3913,6 +4515,33 @@ function openWidgetContextMenu(evt, widget) {
         setStatusKey(ok ? "status.widgetCopied" : "status.clipboardEmpty");
       },
       disabled: !widgetRenderedText(widget),
+    });
+  }
+  if (["network", "xychart", "barplot", "histogram"].includes(widget.type)) {
+    items.push({
+      label: t("context.widget.downloadImage"),
+      action: () => {
+        const root = widgetLayer.querySelector(`.value-widget[data-widget-id="${widget.id}"]`);
+        const source = root?.querySelector("canvas");
+        if (!source) return;
+        const scale = 300 / 96;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(source.width * scale));
+        canvas.height = Math.max(1, Math.round(source.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `${String(widgetDisplayTitle(widget)).replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") || "chart"}-300dpi.png`;
+          link.click();
+          URL.revokeObjectURL(url);
+          setStatusKey("status.widgetImageDownloaded");
+        }, "image/png");
+      },
     });
   }
   items.push(
@@ -4438,6 +5067,67 @@ function openTableColumnPropertiesPopup(widget, colName) {
   nameInput.focus();
 }
 
+function openChartLinePropertiesPopup(widget, pairIndex) {
+  const pair = widget.xyPairs?.[pairIndex];
+  if (!pair) return;
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  const card = document.createElement("div");
+  card.className = "modal-card chart-style-modal";
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-modal", "true");
+  const head = document.createElement("div"); head.className = "modal-head";
+  const title = document.createElement("h3"); title.textContent = t("widget.lineProperties");
+  const close = document.createElement("button"); close.type = "button"; close.className = "icon-btn modal-close-btn"; close.textContent = "×";
+  const body = document.createElement("div"); body.className = "widget-config-grid";
+  const style = document.createElement("select");
+  ["solid", "dashed", "dotted"].forEach((mode) => { const option = document.createElement("option"); option.value = mode; option.textContent = t(`widget.lineStyleMode.${mode}`); style.appendChild(option); });
+  style.value = normalizeChartLineStyle(pair.lineStyle);
+  const width = document.createElement("input"); width.type = "number"; width.min = "1"; width.max = "8"; width.step = "0.2"; width.value = String(Number(pair.lineWidth ?? 2.2));
+  const color = document.createElement("input"); color.type = "color"; color.value = /^#[0-9a-fA-F]{6}$/.test(String(pair.color ?? "")) ? pair.color : defaultChartSeriesColor(pairIndex);
+  const alpha = document.createElement("input"); alpha.type = "number"; alpha.min = "0"; alpha.max = "1"; alpha.step = "0.05"; alpha.value = String(normalizeChartOpacity(pair.lineAlpha));
+  const addField = (key, input) => { const label = document.createElement("label"); label.className = "compact-field"; const text = document.createElement("span"); text.textContent = t(key); label.append(text, input); body.appendChild(label); };
+  addField("widget.lineStyle", style); addField("widget.lineWidth", width); addField("widget.lineColor", color); addField("widget.lineAlpha", alpha);
+  const actions = document.createElement("div"); actions.className = "modal-actions";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = t("action.cancel");
+  const apply = document.createElement("button"); apply.type = "button"; apply.textContent = t("action.apply");
+  const dismiss = () => backdrop.remove();
+  close.addEventListener("click", dismiss); cancel.addEventListener("click", dismiss);
+  backdrop.addEventListener("pointerdown", (event) => { if (event.target === backdrop) dismiss(); });
+  apply.addEventListener("click", () => { runWidgetAction(() => {
+    const target = widget.xyPairs?.[pairIndex];
+    if (!target) return;
+    target.lineStyle = normalizeChartLineStyle(style.value);
+    target.lineWidth = clamp(Number(width.value) || 2.2, 1, 8);
+    target.color = color.value;
+    target.lineAlpha = normalizeChartOpacity(alpha.value);
+  }); dismiss(); });
+  head.append(title, close); actions.append(cancel, apply); card.append(head, body, actions); backdrop.appendChild(card); document.body.appendChild(backdrop); style.focus();
+}
+
+function openChartPointPropertiesPopup(widget, pairIndex) {
+  const pair = widget.xyPairs?.[pairIndex];
+  if (!pair) return;
+  const backdrop = document.createElement("div"); backdrop.className = "modal-backdrop";
+  const card = document.createElement("div"); card.className = "modal-card chart-style-modal"; card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+  const head = document.createElement("div"); head.className = "modal-head";
+  const title = document.createElement("h3"); title.textContent = t("widget.pointProperties");
+  const close = document.createElement("button"); close.type = "button"; close.className = "icon-btn modal-close-btn"; close.textContent = "×";
+  const body = document.createElement("div"); body.className = "widget-config-grid";
+  const mode = document.createElement("select"); ["all", "last"].forEach((value) => { const option = document.createElement("option"); option.value = value; option.textContent = t(`widget.seriesPointsMode.${value}`); mode.appendChild(option); }); mode.value = normalizeChartPointMode(pair.pointMode) === "last" ? "last" : "all";
+  const size = document.createElement("input"); size.type = "number"; size.min = "0.1"; size.max = "12"; size.step = "0.1"; size.value = String(Number(pair.pointSize ?? 2.4));
+  const color = document.createElement("input"); color.type = "color"; color.value = /^#[0-9a-fA-F]{6}$/.test(String(pair.pointColor ?? "")) ? pair.pointColor : (pair.color || defaultChartSeriesColor(pairIndex));
+  const alpha = document.createElement("input"); alpha.type = "number"; alpha.min = "0"; alpha.max = "1"; alpha.step = "0.05"; alpha.value = String(normalizeChartOpacity(pair.pointAlpha));
+  const addField = (key, input) => { const label = document.createElement("label"); label.className = "compact-field"; const text = document.createElement("span"); text.textContent = t(key); label.append(text, input); body.appendChild(label); };
+  addField("widget.seriesPoints", mode); addField("widget.pointSize", size); addField("widget.pointColor", color); addField("widget.pointAlpha", alpha);
+  const actions = document.createElement("div"); actions.className = "modal-actions";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = t("action.cancel");
+  const apply = document.createElement("button"); apply.type = "button"; apply.textContent = t("action.apply");
+  const dismiss = () => backdrop.remove(); close.addEventListener("click", dismiss); cancel.addEventListener("click", dismiss); backdrop.addEventListener("pointerdown", (event) => { if (event.target === backdrop) dismiss(); });
+  apply.addEventListener("click", () => { runWidgetAction(() => { const target = widget.xyPairs?.[pairIndex]; if (!target) return; target.pointMode = mode.value; target.pointSize = clamp(Number(size.value) || 2.4, 0.1, 12); target.pointColor = color.value; target.pointAlpha = normalizeChartOpacity(alpha.value); }); dismiss(); });
+  head.append(title, close); actions.append(cancel, apply); card.append(head, body, actions); backdrop.appendChild(card); document.body.appendChild(backdrop); mode.focus();
+}
+
 function refreshWidgetConfigPanel(widget) {
   // Widget presentation and bindings do not invalidate the current runtime
   // state. Keep this scope separate from edits to node definitions.
@@ -4898,6 +5588,97 @@ function refreshWidgetConfigPanel(widget) {
       });
     });
     selectSection.appendChild(add);
+    return;
+  }
+
+  if (widget.type === "network") {
+    sanitizeNetworkWidgetOptions(widget);
+    const section = createWidgetSection();
+    const sourceLabel = document.createElement("label");
+    sourceLabel.textContent = t("widget.networkSourceLabel");
+    const sourceSelect = document.createElement("select");
+    ["", ...outputNodeNames].forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name || t("widget.noneOption");
+      sourceSelect.appendChild(option);
+    });
+    sourceSelect.value = outputNodeNames.includes(widget.source) ? widget.source : "";
+    sourceSelect.addEventListener("change", () => runWidgetAction(() => { widget.source = sourceSelect.value; }));
+    sourceLabel.appendChild(sourceSelect);
+    setConfigTooltip(sourceLabel, "tooltip.widget.networkSource");
+    section.appendChild(sourceLabel);
+
+    const appearance = createWidgetSection();
+    appendWidgetSectionTitle(appearance, "widget.networkAppearance");
+    const layout = document.createElement("select");
+    ["circular", "kamada-kawai", "sugiyama", "radial", "spring"].forEach((value) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = t(`widget.networkLayout.${value}`);
+      layout.appendChild(option);
+    });
+    layout.value = widget.networkLayout;
+    layout.addEventListener("change", () => runAction(() => { widget.networkLayout = layout.value; sanitizeNetworkWidgetOptions(widget); }));
+    appearance.appendChild(createCompactField("widget.networkLayout", layout, "tooltip.widget.networkLayout"));
+
+    const boolControl = (key, tooltip, property) => {
+      const label = document.createElement("label");
+      label.className = "menu-check compact-bool";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = widget[property] !== false;
+      input.addEventListener("change", () => runAction(() => { widget[property] = input.checked; sanitizeNetworkWidgetOptions(widget); }));
+      const text = document.createElement("span");
+      text.textContent = t(key);
+      label.append(input, text);
+      setConfigTooltip(label, tooltip);
+      return label;
+    };
+    appearance.append(
+      boolControl("widget.networkScaleNodes", "tooltip.widget.networkScaleNodes", "networkScaleNodesByInDegree"),
+      boolControl("widget.networkShowLabels", "tooltip.widget.networkShowLabels", "networkShowLabels"),
+    );
+
+    const numericField = (key, property, min, max, step, tooltip) => {
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = String(min);
+      input.max = String(max);
+      input.step = String(step);
+      input.value = String(widget[property]);
+      input.addEventListener("change", () => runAction(() => {
+        widget[property] = clamp(Number(input.value) || min, min, max);
+        sanitizeNetworkWidgetOptions(widget);
+        input.value = String(widget[property]);
+      }));
+      return createCompactField(key, input, tooltip);
+    };
+    const sizeRow = document.createElement("div");
+    sizeRow.className = "row2-exec";
+    sizeRow.append(
+      numericField("widget.networkNodeRadius", "networkNodeRadius", 0.1, 40, 1, "tooltip.widget.networkNodeRadius"),
+      numericField("widget.networkLinkWidth", "networkLinkWidth", 0.02, 12, 0.01, "tooltip.widget.networkLinkWidth"),
+    );
+    appearance.appendChild(sizeRow);
+
+    const colorField = (key, property, tooltip) => {
+      const input = document.createElement("input");
+      input.type = "color";
+      input.value = widget[property];
+      input.addEventListener("change", () => runAction(() => { widget[property] = input.value; sanitizeNetworkWidgetOptions(widget); }));
+      return createCompactField(key, input, tooltip);
+    };
+    const linkRow = document.createElement("div"); linkRow.className = "row2-exec";
+    linkRow.append(colorField("widget.networkLinkColor", "networkLinkColor", "tooltip.widget.networkLinkColor"), numericField("widget.networkLinkAlpha", "networkLinkAlpha", 0, 1, 0.1, "tooltip.widget.networkLinkAlpha"));
+    const nodeRow = document.createElement("div"); nodeRow.className = "row2-exec";
+    nodeRow.append(colorField("widget.networkNodeFill", "networkNodeFill", "tooltip.widget.networkNodeFill"), numericField("widget.networkNodeAlpha", "networkNodeAlpha", 0, 1, 0.1, "tooltip.widget.networkNodeAlpha"));
+    const strokeRow = document.createElement("div"); strokeRow.className = "row2-exec";
+    strokeRow.append(
+      colorField("widget.networkNodeStroke", "networkNodeStroke", "tooltip.widget.networkNodeStroke"),
+      numericField("widget.networkNodeDegreeExponent", "networkNodeDegreeExponent", 0.1, 3, 0.1, "tooltip.widget.networkNodeDegreeExponent"),
+    );
+    appearance.append(linkRow, nodeRow, strokeRow);
     return;
   }
 
@@ -5507,6 +6288,52 @@ function refreshWidgetConfigPanel(widget) {
     return;
   }
 
+  if (widget.type === "histogram") {
+    sanitizeHistogramWidgetOptions(widget);
+    const section = createWidgetSection();
+    const source = document.createElement("select");
+    ["", ...outputNodeNames].forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name; option.textContent = name || t("widget.noneOption"); source.appendChild(option);
+    });
+    source.value = outputNodeNames.includes(widget.source) ? widget.source : "";
+    source.addEventListener("change", () => runAction(() => { widget.source = source.value; sanitizeHistogramWidgetOptions(widget); }));
+    section.appendChild(createCompactField("widget.histogramSource", source, "tooltip.widget.histogramSource"));
+    const controls = document.createElement("div"); controls.className = "row2-exec";
+    const bins = document.createElement("input"); bins.type = "number"; bins.min = "1"; bins.max = "200"; bins.step = "1"; bins.value = String(widget.histogramBins);
+    bins.addEventListener("change", () => runAction(() => { widget.histogramBins = Number(bins.value); sanitizeHistogramWidgetOptions(widget); bins.value = String(widget.histogramBins); }));
+    const color = document.createElement("input"); color.type = "color"; color.value = widget.histogramColor;
+    color.addEventListener("change", () => runAction(() => { widget.histogramColor = color.value; sanitizeHistogramWidgetOptions(widget); }));
+    controls.append(createCompactField("widget.histogramBins", bins, "tooltip.widget.histogramBins"), createCompactField("widget.histogramColor", color, "tooltip.widget.histogramColor")); section.appendChild(controls);
+    const borderControls = document.createElement("div"); borderControls.className = "row2-exec";
+    const borderColor = document.createElement("input"); borderColor.type = "color"; borderColor.value = widget.histogramBorderColor;
+    borderColor.addEventListener("change", () => runAction(() => { widget.histogramBorderColor = borderColor.value; sanitizeHistogramWidgetOptions(widget); }));
+    const borderWidth = document.createElement("input"); borderWidth.type = "number"; borderWidth.min = "0"; borderWidth.max = "12"; borderWidth.step = "0.1"; borderWidth.value = String(widget.histogramBorderWidth);
+    borderWidth.addEventListener("change", () => runAction(() => { widget.histogramBorderWidth = Number(borderWidth.value); sanitizeHistogramWidgetOptions(widget); borderWidth.value = String(widget.histogramBorderWidth); }));
+    borderControls.append(createCompactField("widget.histogramBorderColor", borderColor, "tooltip.widget.histogramBorderColor"), createCompactField("widget.histogramBorderWidth", borderWidth, "tooltip.widget.histogramBorderWidth")); section.appendChild(borderControls);
+    const limits = document.createElement("div"); limits.className = "row2-exec";
+    [["xMin", "widget.axisXMin"], ["xMax", "widget.axisXMax"]].forEach(([key, label]) => {
+      const input = document.createElement("input"); input.type = "text"; input.placeholder = t("widget.autoOption"); input.value = widget[key] == null ? "" : String(widget[key]);
+      input.addEventListener("change", () => runAction(() => { widget[key] = normalizeChartAxisLimit(input.value); previewChartAxisLimits(widget); input.value = widget[key] == null ? "" : String(widget[key]); }));
+      limits.appendChild(createCompactField(label, input, `tooltip.${label}`));
+    });
+    section.appendChild(limits);
+    const labels = document.createElement("div"); labels.className = "row2-exec";
+    [["xAxisLabel", "widget.axisXLabel", "tooltip.widget.axisXLabel"], ["yAxisLabel", "widget.axisYLabel", "tooltip.widget.axisYLabel"]].forEach(([key, label, tooltip]) => {
+      const input = document.createElement("input"); input.type = "text"; input.value = widget[key] || "";
+      input.addEventListener("change", () => runAction(() => { widget[key] = normalizeAxisLabel(input.value); input.value = widget[key]; }));
+      labels.appendChild(createCompactField(label, input, tooltip));
+    });
+    section.appendChild(labels);
+    [["widget.showGrid", "showGrid", "tooltip.widget.showGrid"], ["widget.showAxes", "showAxes", "tooltip.widget.showAxes"]].forEach(([key, property, tooltip]) => {
+      const label = document.createElement("label"); label.className = "menu-check compact-bool";
+      const input = document.createElement("input"); input.type = "checkbox"; input.checked = widget[property] !== false;
+      input.addEventListener("change", () => runAction(() => { widget[property] = input.checked; }));
+      label.append(input, document.createTextNode(t(key))); setConfigTooltip(label, tooltip); section.appendChild(label);
+    });
+    return;
+  }
+
   if (widget.type === "barplot") {
     if (!Array.isArray(widget.xyPairs) || widget.xyPairs.length === 0) {
       widget.xyPairs = [{ xSource: "", ySource: "", color: defaultChartSeriesColor(0) }];
@@ -5572,8 +6399,8 @@ function refreshWidgetConfigPanel(widget) {
     appendWidgetSectionTitle(axesSection, "widget.axisLimitsLabel");
     const addLimit = (key, labelKey) => {
       const input = document.createElement("input");
-      input.type = "number"; input.step = "any"; input.placeholder = t("widget.autoOption"); input.value = widget[key] == null ? "" : String(widget[key]);
-      input.addEventListener("change", () => runAction(() => { const value = String(input.value).trim(); widget[key] = value === "" || !Number.isFinite(Number(value)) ? null : Number(value); }));
+      input.type = "text"; input.placeholder = t("widget.autoOption"); input.value = widget[key] == null ? "" : String(widget[key]);
+      input.addEventListener("change", () => runAction(() => { widget[key] = normalizeChartAxisLimit(input.value); previewChartAxisLimits(widget); input.value = widget[key] == null ? "" : String(widget[key]); }));
       return createCompactField(labelKey, input);
     };
     const xLimits = document.createElement("div"); xLimits.className = "row2-exec"; xLimits.append(addLimit("xMin", "widget.axisXMin"), addLimit("xMax", "widget.axisXMax"));
@@ -5595,6 +6422,10 @@ function refreshWidgetConfigPanel(widget) {
     const gridInput = document.createElement("input"); gridInput.type = "checkbox"; gridInput.checked = widget.showGrid !== false;
     gridInput.addEventListener("change", () => runAction(() => { widget.showGrid = gridInput.checked; }));
     const gridText = document.createElement("span"); gridText.textContent = t("widget.showGrid"); grid.append(gridInput, gridText); setConfigTooltip(grid, "tooltip.widget.showGrid"); axesSection.appendChild(grid);
+    const axes = document.createElement("label"); axes.className = "menu-check compact-bool";
+    const axesInput = document.createElement("input"); axesInput.type = "checkbox"; axesInput.checked = widget.showAxes !== false;
+    axesInput.addEventListener("change", () => runAction(() => { widget.showAxes = axesInput.checked; }));
+    const axesText = document.createElement("span"); axesText.textContent = t("widget.showAxes"); axes.append(axesInput, axesText); setConfigTooltip(axes, "tooltip.widget.showAxes"); axesSection.appendChild(axes);
     return;
   }
 
@@ -5683,9 +6514,11 @@ function refreshWidgetConfigPanel(widget) {
           pointColor: defaultChartSeriesColor(widget.xyPairs.length),
           showLine: true,
           lineWidth: 2.2,
+          lineAlpha: 1,
           lineStyle: "solid",
           pointMode: "all",
           pointSize: 2.4,
+          pointAlpha: 1,
           points: [],
         });
       ui.activeChartPairByWidgetId.set(widget.id, widget.xyPairs.length - 1);
@@ -5812,119 +6645,28 @@ function refreshWidgetConfigPanel(widget) {
     const styleRow = document.createElement("div");
     styleRow.className = "chart-pair-style-row";
 
-    const lineColorInput = document.createElement("input");
-    lineColorInput.type = "color";
-    lineColorInput.value = /^#[0-9a-fA-F]{6}$/.test(String(pair.color ?? "")) ? String(pair.color) : defaultChartSeriesColor(activePairIndex);
-    setTooltipText(lineColorInput, t("widget.lineColor"));
-    lineColorInput.addEventListener("change", () => {
-      runAction(() => {
-        widget.xyPairs[activePairIndex].color = lineColorInput.value;
-      });
-    });
-
-    const pointColorInput = document.createElement("input");
-    pointColorInput.type = "color";
-    pointColorInput.value = /^#[0-9a-fA-F]{6}$/.test(String(pair.pointColor ?? ""))
-      ? String(pair.pointColor)
-      : (/^#[0-9a-fA-F]{6}$/.test(String(pair.color ?? "")) ? String(pair.color) : defaultChartSeriesColor(activePairIndex));
-    setTooltipText(pointColorInput, t("widget.pointColor"));
-    pointColorInput.addEventListener("change", () => {
-      runAction(() => {
-        widget.xyPairs[activePairIndex].pointColor = pointColorInput.value;
-      });
-    });
-
-    const pointsSelect = document.createElement("select");
-    setTooltipText(pointsSelect, t("widget.seriesPoints"));
-    ["none", "last", "all"].forEach((mode) => {
-      const opt = document.createElement("option");
-      opt.value = mode;
-      opt.textContent = t(`widget.seriesPointsMode.${mode}`);
-      pointsSelect.appendChild(opt);
-    });
-    pointsSelect.value = normalizeChartPointMode(pair.pointMode, pair.showPoints);
-    pointsSelect.addEventListener("change", () => {
-      runAction(() => {
-        widget.xyPairs[activePairIndex].pointMode = pointsSelect.value;
-      });
-      updateSeriesStyleControls();
-    });
-
-    const pointSizeInput = document.createElement("input");
-    pointSizeInput.type = "number";
-    pointSizeInput.step = "0.2";
-    pointSizeInput.min = "1";
-    pointSizeInput.max = "12";
-    pointSizeInput.value = String(Number(pair.pointSize ?? 2.4));
-    setTooltipText(pointSizeInput, t("widget.pointSize"));
-    pointSizeInput.addEventListener("change", () => {
-      runAction(() => {
-        widget.xyPairs[activePairIndex].pointSize = clamp(Number(pointSizeInput.value) || 2.4, 1, 12);
-      });
-    });
-
-    const lineStyleSelect = document.createElement("select");
-    setTooltipText(lineStyleSelect, t("widget.lineStyle"));
-    ["none", "solid", "dashed", "dotted"].forEach((mode) => {
-      const opt = document.createElement("option");
-      opt.value = mode;
-      opt.textContent = t(`widget.lineStyleMode.${mode}`);
-      lineStyleSelect.appendChild(opt);
-    });
-    lineStyleSelect.value = pair.showLine === false ? "none" : normalizeChartLineStyle(pair.lineStyle);
-    lineStyleSelect.addEventListener("change", () => {
-      runAction(() => {
-        if (lineStyleSelect.value === "none") {
-          widget.xyPairs[activePairIndex].showLine = false;
-          return;
-        }
-        widget.xyPairs[activePairIndex].showLine = true;
-        widget.xyPairs[activePairIndex].lineStyle = normalizeChartLineStyle(lineStyleSelect.value);
-      });
-      refreshWidgetConfigPanel(widget);
-    });
-
-    const lineWidthInput = document.createElement("input");
-    lineWidthInput.type = "number";
-    lineWidthInput.step = "0.2";
-    lineWidthInput.min = "1";
-    lineWidthInput.max = "8";
-    lineWidthInput.value = String(Number(pair.lineWidth ?? 2.2));
-    setTooltipText(lineWidthInput, t("widget.lineWidth"));
-    lineWidthInput.addEventListener("change", () => {
-      runAction(() => {
-        widget.xyPairs[activePairIndex].lineWidth = clamp(Number(lineWidthInput.value) || 2.2, 1, 8);
-      });
-    });
-
-    const updateSeriesStyleControls = () => {
-      const lineDisabled = lineStyleSelect.value === "none";
-      const pointsDisabled = pointsSelect.value === "none";
-      lineWidthInput.disabled = lineDisabled;
-      pointSizeInput.disabled = pointsDisabled;
-      lineColorInput.disabled = lineDisabled;
-      pointColorInput.disabled = pointsDisabled;
-    };
-
     const primaryStyleRow = document.createElement("div");
     primaryStyleRow.className = "chart-pair-style-main";
-    primaryStyleRow.appendChild(createCompactField("widget.lineStyle", lineStyleSelect));
-    primaryStyleRow.appendChild(createCompactField("widget.lineWidthShort", lineWidthInput));
-    const pointControls = document.createElement("div");
-    pointControls.className = "chart-pair-point-controls";
-    pointControls.appendChild(createCompactField("widget.seriesPoints", pointsSelect));
-    pointControls.appendChild(createCompactField("widget.pointSizeShort", pointSizeInput));
-    primaryStyleRow.appendChild(pointControls);
-
-    const secondaryStyleRow = document.createElement("div");
-    secondaryStyleRow.className = "chart-pair-style-secondary";
-    secondaryStyleRow.appendChild(createCompactField("widget.lineColor", lineColorInput));
-    secondaryStyleRow.appendChild(createCompactField("widget.pointColor", pointColorInput));
-
-    updateSeriesStyleControls();
-
+    const createStyleToggle = (labelKey, active, tooltipKey, propertiesKey, onChange, onSettings) => {
+      const row = document.createElement("div"); row.className = "chart-style-toggle";
+      const label = document.createElement("label"); label.className = "menu-check compact-bool";
+      const input = document.createElement("input"); input.type = "checkbox"; input.checked = active;
+      input.addEventListener("change", () => runAction(() => onChange(input.checked)));
+      const text = document.createElement("span"); text.textContent = t(labelKey); label.append(input, text);
+      const settings = document.createElement("button"); settings.type = "button"; settings.className = "icon-btn"; settings.textContent = "⚙"; settings.setAttribute("aria-label", t(propertiesKey)); settings.addEventListener("click", onSettings);
+      setConfigTooltip(label, tooltipKey); setConfigTooltip(settings, `tooltip.${propertiesKey}`); row.append(label, settings); return row;
+    };
+    primaryStyleRow.appendChild(createStyleToggle("widget.pointActive", normalizeChartPointMode(pair.pointMode, pair.showPoints) !== "none", "tooltip.widget.pointActive", "widget.pointProperties", (checked) => { widget.xyPairs[activePairIndex].pointMode = checked ? "all" : "none"; }, () => openChartPointPropertiesPopup(widget, activePairIndex)));
+    const lineActive = document.createElement("label"); lineActive.className = "menu-check compact-bool";
+    const lineActiveInput = document.createElement("input"); lineActiveInput.type = "checkbox"; lineActiveInput.checked = pair.showLine !== false;
+    lineActiveInput.addEventListener("change", () => runAction(() => { widget.xyPairs[activePairIndex].showLine = lineActiveInput.checked; }));
+    const lineActiveText = document.createElement("span"); lineActiveText.textContent = t("widget.lineActive"); lineActive.append(lineActiveInput, lineActiveText);
+    const lineSettings = document.createElement("button"); lineSettings.type = "button"; lineSettings.className = "icon-btn"; lineSettings.textContent = "⚙"; lineSettings.setAttribute("aria-label", t("widget.lineProperties"));
+    lineSettings.addEventListener("click", () => openChartLinePropertiesPopup(widget, activePairIndex));
+    setConfigTooltip(lineActive, "tooltip.widget.lineActive"); setConfigTooltip(lineSettings, "tooltip.widget.lineProperties");
+    const lineRow = document.createElement("div"); lineRow.className = "chart-style-toggle"; lineRow.append(lineActive, lineSettings);
+    primaryStyleRow.appendChild(lineRow);
     styleRow.appendChild(primaryStyleRow);
-    styleRow.appendChild(secondaryStyleRow);
     activePairSection.appendChild(styleRow);
   } else {
     const emptyPairs = document.createElement("div");
@@ -5936,35 +6678,28 @@ function refreshWidgetConfigPanel(widget) {
   const chartAxisSection = createWidgetSection(true);
   appendWidgetSectionTitle(chartAxisSection, "widget.axisLimitsLabel");
 
-  const parseLimitInput = (text) => {
-    const trimmed = String(text ?? "").trim();
-    if (!trimmed) {
-      return null;
-    }
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? n : null;
-  };
+  const parseLimitInput = normalizeChartAxisLimit;
 
   const xLimitRow = document.createElement("div");
   xLimitRow.className = "row2-exec";
   const xMinInput = document.createElement("input");
-  xMinInput.type = "number";
-  xMinInput.step = "any";
+  xMinInput.type = "text";
   xMinInput.placeholder = t("widget.autoOption");
   xMinInput.value = widget.xMin == null ? "" : String(widget.xMin);
   xMinInput.addEventListener("change", () => {
     runAction(() => {
       widget.xMin = parseLimitInput(xMinInput.value);
+      previewChartAxisLimits(widget);
     });
   });
   const xMaxInput = document.createElement("input");
-  xMaxInput.type = "number";
-  xMaxInput.step = "any";
+  xMaxInput.type = "text";
   xMaxInput.placeholder = t("widget.autoOption");
   xMaxInput.value = widget.xMax == null ? "" : String(widget.xMax);
   xMaxInput.addEventListener("change", () => {
     runAction(() => {
       widget.xMax = parseLimitInput(xMaxInput.value);
+      previewChartAxisLimits(widget);
     });
   });
   xLimitRow.appendChild(createCompactField("widget.axisXMin", xMinInput));
@@ -5974,23 +6709,23 @@ function refreshWidgetConfigPanel(widget) {
   const yLimitRow = document.createElement("div");
   yLimitRow.className = "row2-exec";
   const yMinInput = document.createElement("input");
-  yMinInput.type = "number";
-  yMinInput.step = "any";
+  yMinInput.type = "text";
   yMinInput.placeholder = t("widget.autoOption");
   yMinInput.value = widget.yMin == null ? "" : String(widget.yMin);
   yMinInput.addEventListener("change", () => {
     runAction(() => {
       widget.yMin = parseLimitInput(yMinInput.value);
+      previewChartAxisLimits(widget);
     });
   });
   const yMaxInput = document.createElement("input");
-  yMaxInput.type = "number";
-  yMaxInput.step = "any";
+  yMaxInput.type = "text";
   yMaxInput.placeholder = t("widget.autoOption");
   yMaxInput.value = widget.yMax == null ? "" : String(widget.yMax);
   yMaxInput.addEventListener("change", () => {
     runAction(() => {
       widget.yMax = parseLimitInput(yMaxInput.value);
+      previewChartAxisLimits(widget);
     });
   });
   yLimitRow.appendChild(createCompactField("widget.axisYMin", yMinInput));
@@ -6035,6 +6770,18 @@ function refreshWidgetConfigPanel(widget) {
   setConfigTooltip(gridLabel, "tooltip.widget.showGrid");
   chartAxisSection.appendChild(gridLabel);
 
+  const axesLabel = document.createElement("label");
+  axesLabel.className = "menu-check compact-bool";
+  const axesInput = document.createElement("input");
+  axesInput.type = "checkbox";
+  axesInput.checked = widget.showAxes !== false;
+  axesInput.addEventListener("change", () => runAction(() => { widget.showAxes = axesInput.checked; }));
+  const axesSpan = document.createElement("span");
+  axesSpan.textContent = t("widget.showAxes");
+  axesLabel.append(axesInput, axesSpan);
+  setConfigTooltip(axesLabel, "tooltip.widget.showAxes");
+  chartAxisSection.appendChild(axesLabel);
+
   const legendPositionSelect = document.createElement("select");
   ["none", "top-right", "top-left", "bottom-right", "bottom-left"].forEach((pos) => {
     const opt = document.createElement("option");
@@ -6060,13 +6807,18 @@ globalThis.Widgets = {
   addTextWidget,
   addTableWidget,
   addMatrixWidget,
+  addNetworkWidget,
   addSliderWidget,
   addXYChartWidget,
   addBarPlotWidget,
+  addHistogramWidget,
   getNodeByName,
   getModelNodeById,
   buildNodeNameMap,
   defaultChartSeriesColor,
+  normalizeChartAxisLimit,
+  resolveChartAxisLimit,
+  resolvedChartOptions,
   normalizeChartPointMode,
   normalizeChartSeriesToggle,
   normalizeChartLineStyle,
@@ -6099,6 +6851,16 @@ globalThis.Widgets = {
   sanitizeWidgetColumns,
   sanitizeTableWidgetOptions,
   sanitizeMatrixWidgetOptions,
+  sanitizeNetworkWidgetOptions,
+  sanitizeHistogramWidgetOptions,
+  networkMatrix,
+  networkNodePositions,
+  networkNodeDisplayRadius,
+  widgetDisplayTitle,
+  stabilizeNetworkPositions,
+  fillNetworkPositions,
+  histogramValues,
+  histogramData,
   sanitizeLedWidgetOptions,
   sanitizeSelectWidgetOptions,
   sanitizeTextWidgetOptions,
@@ -6108,6 +6870,7 @@ globalThis.Widgets = {
   sanitizeButtonWidgetOptions,
   drawXYChart,
   drawBarPlot,
+  drawHistogram,
   updateXYWidgetsFromComputedValues,
   updateTableWidgetsFromComputedValues,
   clearAllXYChartPoints,

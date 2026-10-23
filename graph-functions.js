@@ -1463,6 +1463,25 @@
     return value.map((row) => stdevOfVector(row));
   }
 
+  function linearRegression(xValue, yValue) {
+    const x = ensureFlatVector(xValue, "linearRegression").map(Number);
+    const y = ensureFlatVector(yValue, "linearRegression").map(Number);
+    if (x.length !== y.length || x.length < 2) {
+      throw new Error("linearRegression expects two vectors of the same length, with at least two values");
+    }
+    if (![...x, ...y].every(Number.isFinite)) {
+      throw new Error("linearRegression expects numeric vectors");
+    }
+    const meanX = x.reduce((sum, value) => sum + value, 0) / x.length;
+    const meanY = y.reduce((sum, value) => sum + value, 0) / y.length;
+    const denominator = x.reduce((sum, value) => sum + ((value - meanX) ** 2), 0);
+    if (denominator === 0) {
+      throw new Error("linearRegression requires at least two distinct x values");
+    }
+    const slope = x.reduce((sum, value, index) => sum + ((value - meanX) * (y[index] - meanY)), 0) / denominator;
+    return [slope, meanY - (slope * meanX)];
+  }
+
   function normalizeGridDimensions(sizeValue) {
     const dims = ensureVectorLike(sizeValue, "grid");
     if (dims.length !== 2) {
@@ -1835,6 +1854,7 @@
       count: countTruthyValues,
       exponential,
       gaussian,
+      linearRegression,
       poisson,
       powerLaw,
       rand: randomFloatInRange,
@@ -1995,6 +2015,7 @@
       count: { kind: "probability", signature: "count(array[, axis]) | count(cond, array[, axis])", descriptionKey: "expr.help.count", insertText: "count()", cursorOffset: 6 },
       exponential: { kind: "probability", signature: "exponential([params], x, mode)", descriptionKey: "expr.help.exponential", insertText: "exponential()", cursorOffset: 12 },
       gaussian: { kind: "probability", signature: "gaussian([mu, sigma], x, mode)", descriptionKey: "expr.help.gaussian", insertText: "gaussian()", cursorOffset: 9 },
+      linearRegression: { kind: "probability", signature: "linearRegression(x, y)", descriptionKey: "expr.help.linearRegression", insertText: "linearRegression()", cursorOffset: 17 },
       poisson: { kind: "probability", signature: "poisson([rate], x, mode)", descriptionKey: "expr.help.poisson", insertText: "poisson()", cursorOffset: 8 },
       powerLaw: { kind: "probability", signature: "powerLaw([alpha, xmin], x, mode)", descriptionKey: "expr.help.powerLaw", insertText: "powerLaw()", cursorOffset: 9 },
       rand: { kind: "probability", signature: "rand([max]) | rand(min, max)", descriptionKey: "expr.help.rand", insertText: "rand()", cursorOffset: 5 },

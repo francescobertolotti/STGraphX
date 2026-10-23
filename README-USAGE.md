@@ -182,6 +182,8 @@ Esempi:
 - `size([[1,2,3],[4,5,6]])` -> `[2,3]`
 - `size([[1,2,3],[4,5,6]], 0)` -> `2`
 - `size([[1,2,3],[4,5,6]], 1)` -> `3`
+- `@vettore` è la forma breve di `size(vettore)`: `@[1,2,3]` -> `3`.
+  L'operatore `@` si applica soltanto ai vettori; per una matrice usa `size`.
 
 ### Trasformazione
 
@@ -318,6 +320,17 @@ Esempi:
 - `append([1,2], 3)` -> `[1,2,3]`
 - `append([1,2], [3,4])` -> `[1,2,3,4]`
 - `append([[1,2],[3,4]], [5,6])` -> `[[1,2],[3,4],[5,6]]`
+
+Sono disponibili anche gli operatori compatti storici di STGraph per i vettori:
+
+- `valore # vettore` antepone il valore; `vettore # valore` lo aggiunge in coda;
+- `vettoreA # vettoreB` concatena i due vettori;
+- `n ## vettore` rimuove i primi `n` valori; `vettore ## n` rimuove gli ultimi
+  `n` valori. `n` deve essere un intero non negativo; se è almeno lungo quanto
+  il vettore, il risultato è `[]`.
+
+Esempi: `3 # [4,5]` -> `[3,4,5]`; `2 ## [1,2,3,4]` -> `[3,4]`;
+`[1,2,3,4] ## 2` -> `[1,2]`.
 
 ### Operazioni insiemistiche e flatten
 
@@ -551,6 +564,26 @@ Nel pannello `Modifica...`, per il campo `stato iniziale`, l'elenco dei simboli 
 
 STGraphX supporta i `sottomodelli` come nodi speciali che referenziano un altro modello salvato in un file JSON separato.
 
+### Modelli NetLogo Web
+
+Un nodo `sottomodello` può anche caricare un file NetLogo `.nlogo` o `.nlogox`.
+DSGraph lo esegue localmente nel browser tramite NetLogo Web: alla prima
+valutazione esegue `setup`, poi esegue `go` a ogni time-step DSGraph. Non è
+necessario dichiarare a priori gli output: tutte le variabili dichiarate in
+`globals` sono disponibili con la notazione `nomeSottomodello.nomeGlobale` se
+il loro valore è un numero o una lista composta esclusivamente da numeri. Le
+liste sono convertite in vettori DSGraph; tartarughe, agent set, patch, link,
+stringhe e altri oggetti non vengono esposti.
+
+I nomi NetLogo che non sono identificatori DSGraph validi ricevono un alias:
+`%infected` diventa `percent_infected` e `chance-reproduce` diventa
+`chance_reproduce`. L'alias è quello da usare nelle espressioni DSGraph.
+
+Per ora gli input dal modello DSGraph al modello NetLogo non sono previsti.
+Il supporto usa NetLogo Web/Tortoise, incluso nella distribuzione secondo la
+GNU GPL v2 o successiva; consulta `LICENSE-GPL-2.0.txt` e
+`THIRD-PARTY-LICENSES.md`.
+
 Principi d'uso:
 
 - un `sottomodello` è un nodo del modello padre
@@ -709,6 +742,23 @@ campo vuoto mantiene l'aspetto precedente. La stessa impostazione è disponibile
 per il grafico a barre; le etichette rimangono visibili anche quando si usano
 etichette testuali personalizzate per i tick dell'asse X.
 
+### Stile e limiti dinamici
+
+Le proprietà di ciascuna coppia X-Y consentono di impostare una dimensione dei
+punti da `0.1` pixel in avanti e l'opacità (`Alpha`) separata di linea e punti:
+`0` è trasparente, `1` è opaco. Nella sezione degli assi è possibile nascondere
+completamente assi, tacche e valori mantenendo il disegno del grafico.
+
+Punti e linee hanno ciascuno una spunta visibile e un ingranaggio adiacente.
+L'ingranaggio apre rispettivamente stile, dimensione/colore/opacità dei punti
+e stile, spessore, colore/opacità delle linee.
+
+I limiti minimo e massimo di X e Y accettano un numero, oppure il nome di una
+variabile scalare del modello. Per usare un elemento di un vettore, scrivere ad
+esempio `bordi[0]` o `bordi[1]`. Il valore viene riletto a ogni aggiornamento
+del grafico; lasciando il campo vuoto, il limite resta automatico. Le stesse
+opzioni di assi e limiti sono disponibili anche nel grafico a barre.
+
 ### Casi non supportati
 
 Attualmente il widget non tratta i seguenti casi:
@@ -767,6 +817,47 @@ Se il nodo selezionato:
 
 il widget mostra un messaggio esplicito invece della griglia.
 
+## Widget rete
+
+Il widget rete visualizza una matrice di adiacenza prodotta da un nodo di
+output. La matrice deve essere quadrata e contenere soltanto numeri maggiori o
+uguali a zero. Ogni riga e colonna rappresenta un nodo numerato da `0` a
+`n-1`: il valore in posizione `[a,b]` crea un collegamento diretto da `a` a
+`b` solo se e' maggiore di zero. Lo spessore del collegamento e' proporzionale
+al suo peso relativo massimo nella matrice. I controlli `−` e `+` consentono
+di ridurre o aumentare lo zoom della rete, utile per ispezionare grafi densi.
+
+Nelle proprietà del widget puoi scegliere i layout `Circolare`,
+`Kamada–Kawai`, `Sugiyama`, `Radiale` o `Spring`; rendere il raggio dei nodi
+proporzionale ai link entranti; impostare dimensione iniziale dei nodi (anche
+inferiore a un pixel) e spessore base dei link; cambiare colore e trasparenza
+dei link, del riempimento e del bordo dei nodi; mostrare o nascondere gli
+indici dei nodi. Quando la dimensione dipende dai link entranti, l'esponente
+regolabile da `0.1` a `3` determina quanto cresce il raggio; il valore
+predefinito `0.5` usa una crescita basata sulla radice quadrata. I layout Kamada–Kawai e
+Radiale mantengono automaticamente il gruppo centrato e richiamano soltanto i
+nodi eccezionalmente lontani, quindi usano tutta l'area disponibile tranne un
+margine del 3,5%. Il grafico stesso è trascinabile dalla sua area di disegno o
+dalla barra del titolo.
+Valori negativi, celle
+non numeriche e matrici non quadrate non vengono visualizzati e producono un
+messaggio nel widget.
+
+I widget Rete, Grafico X-Y, Grafico a barre e Istogramma permettono inoltre di
+scaricare dal menu contestuale l'immagine corrente in PNG ad alta risoluzione
+(`300 DPI`).
+
+## Widget istogramma
+
+Il widget istogramma raggruppa i valori numerici di una variabile di output
+scalare, vettoriale o matriciale in intervalli di uguale ampiezza. Il numero
+di bin è regolabile e parte da `20`; i limiti minimo e massimo dell'asse X
+sono facoltativi e possono essere numeri oppure riferimenti a variabili
+scalari, per esempio `bordi[0]`. Passando il cursore su una barra sono mostrati
+l'intervallo e il numero di valori contenuti. Sono configurabili il colore di
+riempimento, il colore del bordo (bianco per impostazione predefinita) e il suo
+spessore; griglia e assi seguono le convenzioni degli altri grafici.
+
 ## Widget D-pad
 
 Il D-pad è un widget di input numerico. A riposo vale `0`; le direzioni
@@ -780,3 +871,13 @@ tastiera tramite `Associa`. Alla pressione il tasto viene acquisito e il
 controllo `Associa` lascia posto al tasto memorizzato e a `Rimuovi`. Uno stesso
 tasto può appartenere a un solo controllo: una nuova associazione sostituisce
 automaticamente la precedente.
+
+## Scenario manager
+
+In `Tools > Scenario manager` puoi salvare la configurazione corrente di tutti
+i parametri (inclusi quelli associati a widget) e degli input ambientali non associati a widget. Dai un nome allo
+scenario con `Save current configuration`; in seguito puoi applicarlo,
+modificarne i valori, duplicarlo con un altro nome oppure eliminarlo. Gli
+scenari sono salvati all'interno del file del modello. Quando applichi uno
+scenario, anche il widget associato a un parametro viene aggiornato al valore
+salvato.

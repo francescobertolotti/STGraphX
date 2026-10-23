@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 (function initSubmodelOrchestrationModule(globalScope, factory) {
@@ -17,6 +18,10 @@
     const ui = options.ui;
     const t = typeof options.t === "function" ? options.t : (key) => key;
     const isSubmodelNode = typeof options.isSubmodelNode === "function" ? options.isSubmodelNode : () => false;
+    const isNetLogoPath = typeof options.isNetLogoPath === "function" ? options.isNetLogoPath : () => false;
+    const getNetLogoInterface = typeof options.getNetLogoInterface === "function"
+      ? options.getNetLogoInterface
+      : () => ({ inputs: [], outputs: [], inputDetails: {} });
     const normalizeSubmodelPath = typeof options.normalizeSubmodelPath === "function"
       ? options.normalizeSubmodelPath
       : (value) => String(value || "");
@@ -89,6 +94,12 @@
             node.submodelError = t("error.nodeDefinition.missingSubmodelPath");
             continue;
           }
+          if (isNetLogoPath(normalizedPath)) {
+            await resolveSubmodelFileByPath(normalizedPath, { allowPrompt: orchestrationOptions.allowPrompt !== false });
+            node.interfaceCache = normalizeSubmodelInterfaceCache(getNetLogoInterface(normalizedPath));
+            node.submodelError = "";
+            continue;
+          }
           const template = await loadSubmodelTemplateByPath(normalizedPath, new Set(), orchestrationOptions);
           node.interfaceCache = {
             inputs: (template?.nodes || [])
@@ -133,6 +144,15 @@
         }
         render();
         return false;
+      }
+      if (isNetLogoPath(modelPath)) {
+        await resolveSubmodelFileByPath(normalizeSubmodelPath(modelPath), { allowPrompt: orchestrationOptions.allowPrompt !== false });
+        node.interfaceCache = normalizeSubmodelInterfaceCache(getNetLogoInterface(modelPath));
+        node.submodelError = "";
+        invalidateExecutionPlan();
+        ui.submodelsPrepared = false;
+        render();
+        return true;
       }
       try {
         const normalizedPath = normalizeSubmodelPath(modelPath);

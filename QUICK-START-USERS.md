@@ -58,7 +58,7 @@ Per usare l'editor ti serve una di queste due possibilità:
 Se vuoi aprire modelli esistenti, ti servono anche:
 
 - il file JSON del modello;
-- eventuali file JSON di sottomodelli;
+- eventuali file JSON di sottomodelli o file NetLogo `.nlogo` / `.nlogox`;
 - eventuali file CSV usati dal modello tramite `readData(...)`.
 
 ### 1.3 Quali file devono essere presenti

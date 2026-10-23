@@ -207,6 +207,26 @@ Aggiunge o antepone un elemento a un vettore, concatena due vettori, oppure aggi
 
 ---
 
+### Operatori `#` e `##`
+
+`value # vector | vector # value | vectorA # vectorB`
+
+`#` antepone o aggiunge un valore, oppure concatena due vettori.
+
+`n ## vector | vector ## n`
+
+`##` rimuove rispettivamente i primi o gli ultimi `n` valori. `n` deve essere
+un intero non negativo; un numero maggiore o uguale alla lunghezza restituisce
+un vettore vuoto.
+
+**Esempi**
+- `3 # [4,5] -> [3,4,5]`
+- `[1,2] # [3,4] -> [1,2,3,4]`
+- `2 ## [1,2,3,4] -> [3,4]`
+- `[1,2,3,4] ## 2 -> [1,2]`
+
+---
+
 ### `appendRow`
 
 `appendRow(matrix, row)`
@@ -469,6 +489,10 @@ Una copia del vettore con gli elementi mescolati casualmente oppure una copia de
 
 `size(array[, axis])`
 
+Per i vettori, `@vector` è una forma breve equivalente a `size(vector)`:
+`@[1,2,3] -> 3`. L'operatore `@` non si applica alle matrici; per esse usa
+`size(matrix)` oppure `size(matrix, axis)`.
+
 La dimensione di un vettore o di una matrice. Per un vettore restituisce la lunghezza; per una matrice restituisce [righe, colonne]. Con axis=0 o axis=1 restituisce una singola dimensione.
 
 **Esempi**
@@ -600,6 +624,19 @@ Distribuzione di probabilità gaussiana (parametri di default: `mu=0`, `sigma=1`
 - `gaussian([0,1])`
 - `gaussian([0,1], 0, 0)`
 - `gaussian([0,1], 0.95, 2)`
+
+---
+
+### `linearRegression`
+
+`linearRegression(x, y)`
+
+Regressione lineare ordinaria di `y` su `x`. Restituisce `[pendenza, intercetta]`.
+I due vettori devono essere numerici e della stessa lunghezza, con almeno due
+valori e almeno due valori distinti in `x`.
+
+**Esempi**
+- `linearRegression([1,2,3], [3,5,7]) -> [2,1]`
 
 ---
 

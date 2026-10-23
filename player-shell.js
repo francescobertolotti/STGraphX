@@ -321,6 +321,8 @@
         ? Number(widget.tableDecimalDigits)
         : null,
       tableScrolling: widget?.tableScrolling === "first" ? "first" : "last",
+      xMin: widget?.xMin ?? null, xMax: widget?.xMax ?? null, yMin: widget?.yMin ?? null, yMax: widget?.yMax ?? null,
+      showAxes: widget?.showAxes !== false,
       tableColumnOptions: Object.fromEntries(Object.entries(widget?.tableColumnOptions || {}).map(([name, options]) => [String(name), {
         label: String(options?.label ?? "").trim(),
         align: ["left", "center", "right"].includes(String(options?.align ?? "")) ? String(options.align) : "",
@@ -378,11 +380,14 @@
           showTimeSeries: pair?.showTimeSeries !== false,
           showInstantProfile: pair?.showInstantProfile === true || pair?.seriesMode === "instant",
           color: /^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : "#2d7ff9",
+          pointColor: /^#[0-9a-fA-F]{6}$/.test(String(pair?.pointColor ?? "")) ? String(pair.pointColor) : (/^#[0-9a-fA-F]{6}$/.test(String(pair?.color ?? "")) ? String(pair.color) : "#2d7ff9"),
           showLine: pair?.showLine !== false,
           lineWidth: Number.isFinite(Number(pair?.lineWidth)) ? clamp(Number(pair.lineWidth), 1, 8) : 2,
+          lineAlpha: Number.isFinite(Number(pair?.lineAlpha)) ? clamp(Number(pair.lineAlpha), 0, 1) : 1,
           lineStyle: String(pair?.lineStyle || "solid"),
           pointMode: String(pair?.pointMode || "last"),
-          pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 1, 10) : 2,
+          pointSize: Number.isFinite(Number(pair?.pointSize)) ? clamp(Number(pair.pointSize), 0.1, 10) : 2,
+          pointAlpha: Number.isFinite(Number(pair?.pointAlpha)) ? clamp(Number(pair.pointAlpha), 0, 1) : 1,
           points: [],
         }))
         : [],
@@ -510,13 +515,14 @@
     if (widget.type === "slider" || widget.type === "button" || widget.type === "dpad" || widget.type === "select") {
       return widget.source || t("text.unnamed");
     }
-    if (widget.type === "text" || widget.type === "led" || widget.type === "matrix") {
+    if (widget.type === "text" || widget.type === "led" || widget.type === "matrix" || widget.type === "histogram") {
       return widget.source || t("text.unnamed");
     }
     return {
       table: t("menu.insert.tableWidget"),
       xychart: t("menu.insert.xyChartWidget"),
       barplot: t("menu.insert.barPlotWidget"),
+      histogram: t("menu.insert.histogramWidget"),
       matrix: t("menu.insert.matrixWidget"),
       text: t("menu.insert.textWidget"),
       led: t("menu.insert.ledWidget"),
@@ -543,7 +549,7 @@
     }
   }
 
-  function drawSimpleXYChart(canvas, pairs, execution, fontSize = 11) {
+  function drawSimpleXYChart(canvas, pairs, execution, fontSize = 11, options = {}) {
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       return;
@@ -554,9 +560,8 @@
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = "#d7e1eb";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+    const showAxes = options.showAxes !== false;
+    if (showAxes) { ctx.strokeStyle = "#d7e1eb"; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1); }
 
     const series = pairs
       .map((pair) => ({
@@ -582,6 +587,10 @@
         maxY = Math.max(maxY, pt.y);
       });
     });
+    const limit = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+    const xMin = limit(options.xMin); const xMax = limit(options.xMax); const yMin = limit(options.yMin); const yMax = limit(options.yMax);
+    if ((xMin ?? minX) < (xMax ?? maxX)) { minX = xMin ?? minX; maxX = xMax ?? maxX; }
+    if ((yMin ?? minY) < (yMax ?? maxY)) { minY = yMin ?? minY; maxY = yMax ?? maxY; }
     if (minX === maxX) {
       minX -= 1;
       maxX += 1;
@@ -590,24 +599,19 @@
       minY -= 1;
       maxY += 1;
     }
-    const pad = 18;
+    const pad = showAxes ? 18 : 8;
     const sx = (width - pad * 2) / (maxX - minX);
     const sy = (height - pad * 2) / (maxY - minY);
     const chartHitTargets = [];
 
-    ctx.strokeStyle = "#9fb0c0";
-    ctx.beginPath();
-    ctx.moveTo(pad, height - pad);
-    ctx.lineTo(width - pad, height - pad);
-    ctx.moveTo(pad, pad);
-    ctx.lineTo(pad, height - pad);
-    ctx.stroke();
+    if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.beginPath(); ctx.moveTo(pad, height - pad); ctx.lineTo(width - pad, height - pad); ctx.moveTo(pad, pad); ctx.lineTo(pad, height - pad); ctx.stroke(); }
 
     series.forEach((pair) => {
       ctx.strokeStyle = pair.color || "#2d7ff9";
       ctx.lineWidth = pair.lineWidth || 2;
       ctx.setLineDash(chartLineDash(pair.lineStyle));
       if (pair.showLine !== false) {
+        ctx.save(); ctx.globalAlpha = pair.lineAlpha == null ? 1 : pair.lineAlpha;
         ctx.beginPath();
         pair.points.forEach((pt, idx) => {
           const x = pad + (pt.x - minX) * sx;
@@ -619,6 +623,7 @@
           }
         });
         ctx.stroke();
+        ctx.restore();
         for (let index = 1; index < pair.points.length; index += 1) {
           const start = pair.points[index - 1];
           const end = pair.points[index];
@@ -633,6 +638,7 @@
       ctx.setLineDash([]);
       const pointMode = String(pair.pointMode || "last").toLowerCase();
       if (pointMode !== "none") {
+        ctx.save(); ctx.globalAlpha = pair.pointAlpha == null ? 1 : pair.pointAlpha;
         const pointsToDraw = pointMode === "all"
           ? pair.points
           : [pair.points[pair.points.length - 1]].filter(Boolean);
@@ -640,20 +646,22 @@
           const x = pad + (pt.x - minX) * sx;
           const y = height - pad - (pt.y - minY) * sy;
           chartHitTargets.push({ kind: "point", x, y, radius: Math.max(7, (pair.pointSize || 2) + 4), value: pt });
-          ctx.fillStyle = pair.color || "#2d7ff9";
+          ctx.fillStyle = pair.pointColor || pair.color || "#2d7ff9";
           ctx.beginPath();
           ctx.arc(x, y, pair.pointSize || 2, 0, Math.PI * 2);
           ctx.fill();
         });
+        ctx.restore();
       }
     });
 
-    ctx.fillStyle = "#506070";
+    if (showAxes) { ctx.fillStyle = "#506070";
     ctx.font = `${Math.max(8, fontSize)}px sans-serif`;
     ctx.fillText(formatNumberValue(execution, minX), pad, height - 4);
     ctx.fillText(formatNumberValue(execution, maxX), width - pad - 24, height - 4);
     ctx.fillText(formatNumberValue(execution, maxY), 4, pad + 4);
     ctx.fillText(formatNumberValue(execution, minY), 4, height - pad);
+    }
 
     const visibleLegend = series
       .map((pair, idx) => ({
@@ -702,19 +710,22 @@
     }
   }
 
-  function drawSimpleBarPlot(canvas, pairs, execution, fontSize) {
+  function drawSimpleBarPlot(canvas, pairs, execution, fontSize, options = {}) {
     const ctx = canvas.getContext("2d");
     canvas.__dsgraphChartHitTest = () => "";
     const bars = pairs.flatMap((pair, index) => (pair.points || []).map((point) => ({ x: Number(point.x), y: Number(point.y), color: pair.color || ["#2d7ff9", "#e67e22", "#20a464"][index % 3] }))).filter((bar) => Number.isFinite(bar.x) && Number.isFinite(bar.y));
     if (!ctx || !bars.length) return;
-    const width = canvas.width; const height = canvas.height; const pad = 22;
+    const width = canvas.width; const height = canvas.height; const showAxes = options.showAxes !== false; const pad = showAxes ? 22 : 8;
     let minX = Math.min(...bars.map((bar) => bar.x)); let maxX = Math.max(...bars.map((bar) => bar.x));
     let minY = Math.min(0, ...bars.map((bar) => bar.y)); let maxY = Math.max(0, ...bars.map((bar) => bar.y));
+    const limit = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
+    const xMin = limit(options.xMin); const xMax = limit(options.xMax); const yMin = limit(options.yMin); const yMax = limit(options.yMax);
+    if ((xMin ?? minX) < (xMax ?? maxX)) { minX = xMin ?? minX; maxX = xMax ?? maxX; }
+    if ((yMin ?? minY) < (yMax ?? maxY)) { minY = yMin ?? minY; maxY = yMax ?? maxY; }
     if (minX === maxX) { minX -= 1; maxX += 1; } if (minY === maxY) { minY -= 1; maxY += 1; }
     const sx = (value) => pad + (value - minX) / (maxX - minX) * (width - pad * 2);
     const sy = (value) => height - pad - (value - minY) / (maxY - minY) * (height - pad * 2);
-    ctx.strokeStyle = "#9fb0c0"; ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
-    const zeroY = sy(0); ctx.beginPath(); ctx.moveTo(pad, zeroY); ctx.lineTo(width - pad, zeroY); ctx.stroke();
+    const zeroY = sy(0); if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2); ctx.beginPath(); ctx.moveTo(pad, zeroY); ctx.lineTo(width - pad, zeroY); ctx.stroke(); }
     const barWidth = Math.max(2, (width - pad * 2) / Math.max(1, bars.length) * 0.75);
     const chartHitTargets = [];
     bars.forEach((bar) => {
@@ -722,11 +733,34 @@
       ctx.fillStyle = bar.color; ctx.fillRect(left, top, barWidth, barHeight);
       chartHitTargets.push({ left, top, width: barWidth, height: barHeight, value: bar.y });
     });
-    ctx.fillStyle = "#506070"; ctx.font = `${Math.max(8, fontSize)}px sans-serif`; ctx.fillText(formatNumberValue(execution, minX), pad, height - 4); ctx.fillText(formatNumberValue(execution, maxX), width - pad - 24, height - 4);
+    if (showAxes) { ctx.fillStyle = "#506070"; ctx.font = `${Math.max(8, fontSize)}px sans-serif`; ctx.fillText(formatNumberValue(execution, minX), pad, height - 4); ctx.fillText(formatNumberValue(execution, maxX), width - pad - 24, height - 4); }
     canvas.__dsgraphChartHitTest = (x, y) => {
       const target = chartHitTargets.find((bar) => x >= bar.left && x <= bar.left + bar.width && y >= bar.top && y <= bar.top + bar.height);
       return target ? formatNumberValue(execution, target.value) : "";
     };
+  }
+
+  function drawSimpleHistogram(canvas, values, execution, fontSize, options = {}) {
+    const ctx = canvas.getContext("2d");
+    canvas.__dsgraphChartHitTest = () => "";
+    if (!ctx || !values.length) return;
+    const explicit = (value) => value != null && String(value).trim() !== "" && Number.isFinite(Number(value));
+    let min = explicit(options.xMin) ? Number(options.xMin) : Math.min(...values);
+    let max = explicit(options.xMax) ? Number(options.xMax) : Math.max(...values);
+    if (min === max) { min -= 0.5; max += 0.5; } if (max < min) [min, max] = [max, min];
+    const count = Math.min(200, Math.max(1, Math.round(Number(options.histogramBins) || 20)));
+    const step = (max - min) / count;
+    const bins = Array.from({ length: count }, (_, index) => ({ x0: min + index * step, x1: min + (index + 1) * step, count: 0 }));
+    values.forEach((value) => { if (value >= min && value <= max) bins[Math.min(count - 1, Math.floor((value - min) / step))].count += 1; });
+    const width = canvas.width; const height = canvas.height; const showAxes = options.showAxes !== false; const pad = showAxes ? 22 : 8;
+    const maxCount = Math.max(1, ...bins.map((bin) => bin.count));
+    const sx = (value) => pad + (value - min) / (max - min) * (width - pad * 2);
+    const sy = (value) => height - pad - value / maxCount * (height - pad * 2);
+    if (options.showGrid !== false) { ctx.strokeStyle = "#e1e8ef"; for (let i = 1; i < 5; i += 1) { const y = pad + (height - pad * 2) * i / 5; ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke(); } }
+    const targets = [];
+    bins.forEach((bin) => { const left = sx(bin.x0); const barWidth = Math.max(1, sx(bin.x1) - left - 1); const top = sy(bin.count); const barHeight = height - pad - top; ctx.fillStyle = options.histogramColor || "#2d7ff9"; ctx.fillRect(left, top, barWidth, barHeight); if (Number(options.histogramBorderWidth) > 0) { ctx.strokeStyle = options.histogramBorderColor || "#ffffff"; ctx.lineWidth = Number(options.histogramBorderWidth); ctx.strokeRect(left, top, barWidth, barHeight); } targets.push({ left, top, width: barWidth, height: barHeight, bin }); });
+    if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2); ctx.fillStyle = "#506070"; ctx.font = `${Math.max(8, fontSize)}px sans-serif`; ctx.fillText(formatNumberValue(execution, min), pad, height - 4); ctx.fillText(formatNumberValue(execution, max), width - pad - 24, height - 4); }
+    canvas.__dsgraphChartHitTest = (x, y) => { const target = targets.find((bin) => x >= bin.left && x <= bin.left + bin.width && y >= bin.top && y <= bin.top + bin.height); return target ? `${formatNumberValue(execution, target.bin.x0)}–${formatNumberValue(execution, target.bin.x1)}: ${formatNumberValue(execution, target.bin.count)}` : ""; };
   }
 
   function installChartValueTooltip(canvas, canvasWrap) {
@@ -2980,7 +3014,16 @@
         canvas.style.display = "block";
         canvas.width = Math.max(160, Math.floor(widget.width * this._zoom - 24));
         canvas.height = Math.max(120, Math.floor(widget.height * this._zoom - 54));
-        drawSimpleXYChart(canvas, widgetState?.pairs || widget.xyPairs || [], execution, widget.fontSize);
+        const resolveLimit = (value) => {
+          if (Number.isFinite(Number(value))) return Number(value);
+          const match = String(value ?? "").trim().match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+          if (!match) return null;
+          const source = nodeMap.get(match[1])?.computedValue;
+          const selected = match[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+          return Number.isFinite(Number(selected)) ? Number(selected) : null;
+        };
+        const chartOptions = { ...widget, xMin: resolveLimit(widget.xMin), xMax: resolveLimit(widget.xMax), yMin: resolveLimit(widget.yMin), yMax: resolveLimit(widget.yMax) };
+        drawSimpleXYChart(canvas, widgetState?.pairs || widget.xyPairs || [], execution, widget.fontSize, chartOptions);
         canvasWrap.appendChild(canvas);
         installChartValueTooltip(canvas, canvasWrap);
         body.appendChild(canvasWrap);
@@ -3000,7 +3043,38 @@
         canvas.style.display = "block";
         canvas.width = Math.max(160, Math.floor(widget.width * this._zoom - 24));
         canvas.height = Math.max(120, Math.floor(widget.height * this._zoom - 54));
-        drawSimpleBarPlot(canvas, pairs, execution, widget.fontSize);
+        const resolveLimit = (value) => {
+          if (Number.isFinite(Number(value))) return Number(value);
+          const match = String(value ?? "").trim().match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+          const source = match ? nodeMap.get(match[1])?.computedValue : undefined;
+          const selected = match?.[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+          return Number.isFinite(Number(selected)) ? Number(selected) : null;
+        };
+        drawSimpleBarPlot(canvas, pairs, execution, widget.fontSize, { ...widget, xMin: resolveLimit(widget.xMin), xMax: resolveLimit(widget.xMax), yMin: resolveLimit(widget.yMin), yMax: resolveLimit(widget.yMax) });
+        canvasWrap.appendChild(canvas);
+        installChartValueTooltip(canvas, canvasWrap);
+        body.appendChild(canvasWrap);
+        return;
+      }
+      if (widget.type === "histogram") {
+        const values = Array.isArray(nodeMap.get(widget.source)?.computedValue)
+          ? nodeMap.get(widget.source).computedValue.flat(Infinity).filter((value) => value != null && String(value).trim() !== "" && Number.isFinite(Number(value))).map(Number)
+          : (Number.isFinite(Number(nodeMap.get(widget.source)?.computedValue)) ? [Number(nodeMap.get(widget.source).computedValue)] : []);
+        const canvasWrap = document.createElement("div");
+        canvasWrap.className = "xy-chart-canvas-wrap";
+        const canvas = document.createElement("canvas");
+        canvas.className = "xy-chart-canvas";
+        canvas.style.display = "block";
+        canvas.width = Math.max(160, Math.floor(widget.width * this._zoom - 24));
+        canvas.height = Math.max(120, Math.floor(widget.height * this._zoom - 54));
+        const resolveLimit = (value) => {
+          if (value != null && String(value).trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+          const match = String(value ?? "").trim().match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\[\s*(\d+)\s*\])?$/);
+          const source = match ? nodeMap.get(match[1])?.computedValue : undefined;
+          const selected = match?.[2] == null ? source : (Array.isArray(source) ? source[Number(match[2])] : undefined);
+          return Number.isFinite(Number(selected)) ? Number(selected) : null;
+        };
+        drawSimpleHistogram(canvas, values, execution, widget.fontSize, { ...widget, xMin: resolveLimit(widget.xMin), xMax: resolveLimit(widget.xMax) });
         canvasWrap.appendChild(canvas);
         installChartValueTooltip(canvas, canvasWrap);
         body.appendChild(canvasWrap);

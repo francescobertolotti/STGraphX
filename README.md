@@ -14,7 +14,9 @@ Copyright (c) 2026 Luca Mari
 Modifications and additional features:
 Copyright (c) 2026 Francesco Bertolotti
 
-DSGraph is distributed under the Mozilla Public License, version 2.0.
+The original STGraphX source remains available under the Mozilla Public
+License, version 2.0. DSGraph distributions that include NetLogo Web/Tortoise
+are offered under GPL-2.0-or-later; see `DISTRIBUTION-LICENSE.md`.
 
 Luca Mari and the original STGraphX project are not necessarily responsible,
 maintainers, or endorsers of DSGraph.
@@ -87,7 +89,8 @@ Ha un'interfaccia utente responsive, che lo rende utilizzabile anche su tablet.
 * Script per generare il manuale di riferimento delle funzioni (**)
 * Script per convertire i file dei modelli dal formato stg di STGraph (**)
 * Una pagina di esempi configurabile via file JSON
-* Licenza MPL-2.0
+* Licenza MPL-2.0 per il codice originale; GPL-2.0-or-later per la
+  distribuzione che include NetLogo Web/Tortoise.
 
 #### Funzionalità strutturali
 
@@ -98,7 +101,7 @@ Ha un'interfaccia utente responsive, che lo rende utilizzabile anche su tablet.
 * Possibilità di definire funzioni locali ai modelli (*)
 * Gestione di nodi di output e di widget di output: grafici, tabelle, matrici, led, testo; le tabelle possono mostrare una serie storica oppure espandere vettori e matrici in celle scalari; pannello di configurazione aggiornato dinamicamente (*)
 * Gestione di nodi di input e di widget di input, anche per parametri: slider, pulsante, selettore di testo; pannello di configurazione aggiornato dinamicamente
-* Gestione dei sottomodelli con file JSON separati, con caricamento dalla stessa cartella del modello, binding dei nodi di input e accesso ai nodi di output con notazione `nomeSottomodello.nomeOutput`
+* Gestione dei sottomodelli con file JSON separati, con caricamento dalla stessa cartella del modello, binding dei nodi di input e accesso ai nodi di output con notazione `nomeSottomodello.nomeOutput`; i nodi sottomodello possono inoltre eseguire modelli NetLogo Web `.nlogo` e `.nlogox`, esponendo automaticamente le globals numeriche e le liste numeriche.
 
 #### Funzionalità dell'engine
 
@@ -172,7 +175,9 @@ Per convertire modelli XML legacy di STGraph nel formato JSON di STGraphX, si ve
 
 ## Licenza
 
-STGraphX è distribuito sotto licenza Mozilla Public License 2.0 (`MPL-2.0`).
+Il codice STGraphX originale resta sotto Mozilla Public License 2.0 (`MPL-2.0`).
+Le distribuzioni DSGraph che includono NetLogo Web/Tortoise sono offerte anche
+sotto GPL-2.0-or-later; vedi `DISTRIBUTION-LICENSE.md`.
 
 Il testo completo della licenza è disponibile nel file `LICENSE`.
 

@@ -80,9 +80,11 @@
             <button id="addLedWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.led"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">●</span><span data-i18n="menu.insert.ledWidget"></span></span></button>
             <button id="addTextWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.textWidget"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">¶</span><span data-i18n="menu.insert.textWidget"></span></span></button>
             <button id="addMatrixWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.matrix"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">▦</span><span data-i18n="menu.insert.matrixWidget"></span></span></button>
+            <button id="addNetworkWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.network"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">◌</span><span data-i18n="menu.insert.networkWidget"></span></span></button>
             <button id="addTableWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.table"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">▤</span><span data-i18n="menu.insert.tableWidget"></span></span></button>
             <button id="addXYChartWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.chart"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">⌁</span><span data-i18n="menu.insert.xyChartWidget"></span></span></button>
             <button id="addBarPlotWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.barPlot"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">▥</span><span data-i18n="menu.insert.barPlotWidget"></span></span></button>
+            <button id="addHistogramWidgetItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.histogram"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">▥</span><span data-i18n="menu.insert.histogramWidget"></span></span></button>
             <hr class="menu-sep" />
             <div class="menu-section-title" data-i18n="menu.insert.group.content"></div>
             <button id="addTextItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.text"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">T</span><span data-i18n="menu.insert.text"></span></span></button>
@@ -124,6 +126,7 @@
           <div class="menu-panel" id="toolsMenu">
             <button id="functionalLoopDiagramBtn" class="menu-command" type="button" data-title-i18n="tooltip.menu.tools.functionalLoops"><span data-i18n="menu.tools.functionalLoops"></span></button>
             <button id="sensitivityAnalysisBtn" class="menu-command" type="button" data-i18n="menu.tools.sensitivity" data-title-i18n="tooltip.menu.tools.sensitivity"></button>
+            <button id="scenarioManagerBtn" class="menu-command" type="button" data-i18n="menu.tools.scenarios" data-title-i18n="tooltip.menu.tools.scenarios"></button>
           </div>
         </div>
 
@@ -934,6 +937,9 @@
     <script src="watch-debugger-core.js"></script>
     <script src="watch-debugger-ui.js"></script>
     <script src="widgets.js"></script>
+    <script src="vendor/netlogo-web/tortoise-engine.min.js"></script>
+    <script src="vendor/netlogo-web/tortoise-compiler.js"></script>
+    <script src="netlogo-web-support.js"></script>
     <script src="runtime-core.js"></script>
     <script src="sensitivity-analysis-core.js"></script>
     <script src="runtime-shared.js"></script>

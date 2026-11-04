@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 (function initRuntimeLoader(global) {
@@ -13,7 +14,7 @@
       expressionUsesReadData,
       validateReadDataExpressionUsage,
       extractReadDataPaths,
-      parseCsvMatrix,
+      parseReadDataFile,
       normalizeSubmodelPath,
       isSubmodelNode,
       getSubmodelTemplate,
@@ -27,7 +28,7 @@
       || typeof expressionUsesReadData !== "function"
       || typeof validateReadDataExpressionUsage !== "function"
       || typeof extractReadDataPaths !== "function"
-      || typeof parseCsvMatrix !== "function"
+      || typeof parseReadDataFile !== "function"
     ) {
       throw new Error("STGraphXRuntimeLoader requires readData and translation dependencies");
     }
@@ -42,21 +43,22 @@
 
     function collectReadDataPathsForModel(model) {
       const referencedPaths = new Set();
-      const parameterNodes = (model?.nodes || []).filter((node) => node?.shape === "diamond");
-      parameterNodes.forEach((node) => {
-        const source = String(node?.valueExpression ?? "");
-        if (!expressionUsesReadData(source)) {
-          return;
-        }
-        const usage = validateReadDataExpressionUsage(source, { allowReadData: true });
-        if (!usage.ok) {
-          throw new Error(usage.message || "readData expects a string literal path");
-        }
-        extractReadDataPaths(source).forEach((path) => {
-          const normalized = normalizeReadDataPath(path);
-          if (normalized) {
-            referencedPaths.add(normalized);
+      (model?.nodes || []).forEach((node) => {
+        [node?.valueExpression, node?.initialStateExpression].forEach((expression) => {
+          const source = String(expression ?? "");
+          if (!expressionUsesReadData(source)) {
+            return;
           }
+          const usage = validateReadDataExpressionUsage(source, { allowReadData: true });
+          if (!usage.ok) {
+            throw new Error(usage.message || "readData expects a string literal path");
+          }
+          extractReadDataPaths(source).forEach((path) => {
+            const normalized = normalizeReadDataPath(path);
+            if (normalized) {
+              referencedPaths.add(normalized);
+            }
+          });
         });
       });
       return referencedPaths;
@@ -87,13 +89,7 @@
         } catch (_err) {
           throw new Error(`readData file is unavailable: ${relativePath}`);
         }
-        let text;
-        try {
-          text = await file.text();
-        } catch (_err) {
-          throw new Error(`readData file is unavailable: ${relativePath}`);
-        }
-        model.__readDataCache[relativePath] = parseCsvMatrix(text, relativePath);
+        model.__readDataCache[relativePath] = await parseReadDataFile(file, relativePath, { workbook: true });
       }
     }
 

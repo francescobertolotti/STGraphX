@@ -882,14 +882,15 @@
     return out;
   }
 
-  function appendMatrixRow(matrixValue, nextRowValue) {
+  function appendMatrixRow(matrixValue, nextRowValue, positionValue = 0) {
     const { colCount, fieldNames } = ensureRectangularMatrix(matrixValue, "appendRow");
     const nextRow = ensureFlatVector(nextRowValue, "appendRow");
     if (nextRow.length !== colCount) {
       throw new Error("appendRow expects a row vector with matching length");
     }
     const out = matrixValue.map((row) => row.slice());
-    out.push(nextRow.slice());
+    if (Number(positionValue) === 1) out.unshift(nextRow.slice());
+    else out.push(nextRow.slice());
     if (fieldNames) {
       attachAgentSchema(out, fieldNames);
     }
@@ -1962,7 +1963,7 @@
       integral: { kind: "function", signature: "integral(x)", descriptionKey: "expr.help.integral", insertText: "integral()", cursorOffset: 9 },
       map: { kind: "function", signature: "map(expr, array)", descriptionKey: "expr.help.map", insertText: "map()", cursorOffset: 4 },
       range: { kind: "function", signature: "range(stop) | range(start, stop[, step])", descriptionKey: "expr.help.range", insertText: "range()", cursorOffset: 6 },
-      readData: { kind: "function", signature: "readData(path)", descriptionKey: "expr.help.readData", insertText: "readData()", cursorOffset: 9 },
+      readData: { kind: "function", signature: "readData(path[, sheet[, row, column[, endRow, endColumn]]])", descriptionKey: "expr.help.readData", insertText: "readData()", cursorOffset: 9 },
       reduce: { kind: "function", signature: "reduce(op|fn, vector[, init]) | reduce(op|fn, matrix, axis[, init])", descriptionKey: "expr.help.reduce", insertText: "reduce()", cursorOffset: 7 },
       setModelProperty: { kind: "function", signature: "setModelProperty(name, value)", descriptionKey: "expr.help.setModelProperty", insertText: "setModelProperty()", cursorOffset: 17 },
       setProperty: { kind: "function", signature: "setProperty(name, value)", descriptionKey: "expr.help.setProperty", insertText: "setProperty()", cursorOffset: 12 },
@@ -1980,7 +1981,7 @@
 
       // Array functions
       append: { kind: "array", signature: "append(vector, value|vector) | append(value, vector) | append(matrix, rowVector)", descriptionKey: "expr.help.append", insertText: "append()", cursorOffset: 7 },
-      appendRow: { kind: "array", signature: "appendRow(matrix, row)", descriptionKey: "expr.help.appendRow", insertText: "appendRow()", cursorOffset: 10 },
+      appendRow: { kind: "array", signature: "appendRow(matrix, row[, position])", descriptionKey: "expr.help.appendRow", insertText: "appendRow()", cursorOffset: 10 },
       argmax: { kind: "array", signature: "argmax(vector|matrix)", descriptionKey: "expr.help.argmax", insertText: "argmax()", cursorOffset: 7 },
       argmin: { kind: "array", signature: "argmin(vector|matrix)", descriptionKey: "expr.help.argmin", insertText: "argmin()", cursorOffset: 7 },
       array: { kind: "array", signature: "array(axis0[, axis1, ...], expr)", descriptionKey: "expr.help.array", insertText: "array()", cursorOffset: 6 },

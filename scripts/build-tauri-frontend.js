@@ -14,6 +14,7 @@ const output = path.join(root, "dist", "tauri");
 const files = [
   "index.html",
   "styles.css",
+  "read-data.js",
   "app.js",
   "widgets.js",
   "semantic.js",
@@ -36,7 +37,7 @@ const files = [
   "icon.png",
   "icon.ico",
 ];
-const directories = ["examples", "help", "platform"];
+const directories = ["examples", "help", "platform", "vendor"];
 
 async function copyFile(relativePath) {
   const source = path.join(root, relativePath);

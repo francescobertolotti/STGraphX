@@ -3,11 +3,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 (function initHeadlessRuntime(global) {
   const HEADLESS_LANGS = new Set(["it", "en"]);
   const NODE_RUNTIME_FILES = [
+    "read-data.js",
     "i18n-inline.js",
     "graph-functions.js",
     "semantic.js",
@@ -26,6 +28,7 @@
       && global.STGraphXRuntimeSession
       && global.STGraphXRuntimeController
       && global.GraphSemantics
+      && global.DSGraphReadData
     ) {
       return;
     }
@@ -36,6 +39,13 @@
     const path = require("path");
     const vm = require("vm");
     const baseDir = typeof __dirname === "string" ? __dirname : process.cwd();
+    if (!global.XLSX) {
+      try {
+        global.XLSX = require("xlsx");
+      } catch (_err) {
+        // CSV remains available if the optional spreadsheet parser is absent.
+      }
+    }
     if (!global.window) {
       global.window = global;
     }
@@ -263,6 +273,13 @@
                   }
                   return response.text();
                 },
+                async arrayBuffer() {
+                  const response = await fetch(absoluteUrl);
+                  if (!response.ok) {
+                    throw new Error(`Failed to load ${relativePath}`);
+                  }
+                  return response.arrayBuffer();
+                },
               };
             },
           };
@@ -281,23 +298,15 @@
               async text() {
                 return fs.readFile(absolutePath, "utf8");
               },
+              async arrayBuffer() {
+                const data = await fs.readFile(absolutePath);
+                return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+              },
             };
           },
         };
       },
     };
-  }
-
-  function parseCsvMatrix(text) {
-    const lines = String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (!lines.length) {
-      throw new Error("readData CSV is empty");
-    }
-    return lines.map((line) => line.split(",").map((cell) => {
-      const trimmed = String(cell ?? "").trim();
-      const value = Number(trimmed);
-      return Number.isFinite(value) ? value : trimmed;
-    }));
   }
 
   class STGraphXHeadlessRuntimeSession {
@@ -419,7 +428,7 @@
         deepClone: this._shared.deepClone,
         localFunctionsForSemantics: (model) => Array.isArray(model?.localFunctions) ? model.localFunctions : [],
         globalParameterNodesForModel: (model, targetNodeId = null) => (model?.nodes || []).filter((node) =>
-          node?.shape === "diamond" && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
+          (node?.shape === "diamond" || node?.shape === "ellipse") && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
         referencedGlobalParameterNodesForTarget: (model, targetNode, fieldKey = "value") => {
           if (!targetNode) {
             return [];
@@ -429,7 +438,7 @@
             : String(targetNode.valueExpression ?? "");
           const refs = collectExpressionIdentifierReferences(expr);
           return (model?.nodes || []).filter((node) =>
-            node?.shape === "diamond"
+            (node?.shape === "diamond" || node?.shape === "ellipse")
             && node.global === true
             && node.id !== targetNode?.id
             && refs.has(String(node.name ?? "")));
@@ -478,10 +487,7 @@
           if (!/\breadData\s*\(/.test(text)) {
             return { ok: true };
           }
-          if (!options.allowReadData) {
-            return { ok: false, message: "readData is only available in parameters" };
-          }
-          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1\s*\)/g;
+          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
           const callCount = (text.match(/\breadData\s*\(/g) || []).length;
           const paths = [];
           literalPattern.lastIndex = 0;
@@ -493,7 +499,7 @@
             match = literalPattern.exec(text);
           }
           if (paths.length !== callCount) {
-            return { ok: false, message: "readData expects a string literal path" };
+            return { ok: false, message: "readData expects a string literal path and numeric spreadsheet selection" };
           }
           const invalidPath = paths.find((path) => !this._shared.normalizeReadDataPath(path));
           if (invalidPath !== undefined) {
@@ -502,7 +508,7 @@
           return { ok: true };
         },
         extractReadDataPaths: (expression) => {
-          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1\s*\)/g;
+          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
           const paths = [];
           literalPattern.lastIndex = 0;
           let match = literalPattern.exec(String(expression ?? ""));
@@ -514,7 +520,7 @@
           }
           return paths;
         },
-        parseCsvMatrix,
+        parseReadDataFile: global.DSGraphReadData?.parseReadDataFile,
         normalizeSubmodelPath: this._shared.normalizeSubmodelPath,
         isSubmodelNode,
         getSubmodelTemplate: (modelPath) => {
@@ -640,8 +646,12 @@
           continue;
         }
         if (node.shape === "diamond") {
+          // An uncomputed parameter has null as its value.  Number(null) is
+          // zero, which must not turn an expression such as readData(...) into
+          // a user-supplied input override before it can be evaluated.
+          const hasInitialValue = node.computedValue !== null && node.computedValue !== undefined;
           const numeric = Number(node.computedValue);
-          if (Number.isFinite(numeric)) {
+          if (hasInitialValue && Number.isFinite(numeric)) {
             this._inputValues.set(node.name, numeric);
           }
         }

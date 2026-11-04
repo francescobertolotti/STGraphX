@@ -149,12 +149,9 @@ Una successione numerica con estremo finale escluso.
 
 ### `readData`
 
-`readData(path)`
+`readData(path[, sheet[, row, column[, endRow, endColumn]]])`
 
-Matrice di valori numerici e/o testuali letta da un file CSV. Disponibile solo nei parametri. Per collegare un file senza includerlo nel JSON usa File > Gestisci collegamenti dati: percorso e identificatore sono salvati nel modello e cercati automaticamente alla riapertura. Digita quindi `readData("` e scegli il CSV suggerito. Le righe del CSV devono avere tutte lo stesso numero di colonne.
-
-**Esempi**
-- `readData("data/values.csv")`
+Matrice di valori numerici e/o testuali letta da un file CSV, XLS o XLSX. Disponibile nelle espressioni di tutte le variabili. Per Excel, `readData("file.xlsx")` legge il primo foglio non vuoto; `readData("file.xlsx", 2)` legge il secondo foglio. Le coordinate sono 1-based e possono essere numeri o espressioni numeriche, ad esempio `readData("file.xlsx", region, 2, 4, 492, 9)`. Un intervallo con una sola riga o colonna restituisce un array; è una matrice solo se entrambe le dimensioni superano `1`. Le celle Excel vuote o oltre l'area compilata valgono `0`; i numeri testuali italiani come `0,012` vengono convertiti. I CSV devono essere rettangolari e non accettano selezioni. Un nodo algebrico che usa readData può essere marcato globale.
 
 ---
 
@@ -207,34 +204,15 @@ Aggiunge o antepone un elemento a un vettore, concatena due vettori, oppure aggi
 
 ---
 
-### Operatori `#` e `##`
-
-`value # vector | vector # value | vectorA # vectorB`
-
-`#` antepone o aggiunge un valore, oppure concatena due vettori.
-
-`n ## vector | vector ## n`
-
-`##` rimuove rispettivamente i primi o gli ultimi `n` valori. `n` deve essere
-un intero non negativo; un numero maggiore o uguale alla lunghezza restituisce
-un vettore vuoto.
-
-**Esempi**
-- `3 # [4,5] -> [3,4,5]`
-- `[1,2] # [3,4] -> [1,2,3,4]`
-- `2 ## [1,2,3,4] -> [3,4]`
-- `[1,2,3,4] ## 2 -> [1,2]`
-
----
-
 ### `appendRow`
 
-`appendRow(matrix, row)`
+`appendRow(matrix, row[, position])`
 
-Una copia della matrice con una nuova riga aggiunta in fondo. Per matrici agents aggiunge un nuovo agente.
+Una copia della matrice con una nuova riga. `position=0` (predefinito) la aggiunge in fondo; `position=1` la inserisce all'inizio. Per matrici agents aggiunge un nuovo agente.
 
 **Esempi**
 - `appendRow(agents, [3,1])`
+- `appendRow(agents, [3,1], 1)`
 
 ---
 
@@ -489,10 +467,6 @@ Una copia del vettore con gli elementi mescolati casualmente oppure una copia de
 
 `size(array[, axis])`
 
-Per i vettori, `@vector` è una forma breve equivalente a `size(vector)`:
-`@[1,2,3] -> 3`. L'operatore `@` non si applica alle matrici; per esse usa
-`size(matrix)` oppure `size(matrix, axis)`.
-
 La dimensione di un vettore o di una matrice. Per un vettore restituisce la lunghezza; per una matrice restituisce [righe, colonne]. Con axis=0 o axis=1 restituisce una singola dimensione.
 
 **Esempi**
@@ -631,9 +605,7 @@ Distribuzione di probabilità gaussiana (parametri di default: `mu=0`, `sigma=1`
 
 `linearRegression(x, y)`
 
-Regressione lineare ordinaria di `y` su `x`. Restituisce `[pendenza, intercetta]`.
-I due vettori devono essere numerici e della stessa lunghezza, con almeno due
-valori e almeno due valori distinti in `x`.
+Regressione lineare ordinaria di `y` su `x`. Restituisce `[pendenza, intercetta]`; i due vettori devono essere numerici, della stessa lunghezza, con almeno due valori e almeno due valori distinti in `x`.
 
 **Esempi**
 - `linearRegression([1,2,3], [3,5,7]) -> [2,1]`

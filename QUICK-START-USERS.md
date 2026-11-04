@@ -4,6 +4,8 @@ versione 8 ottobre 2026
 
 Copyright (c) 2026 Luca Mari
 
+Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
+
 ## Attribution
 
 DSGraph is a modified version of STGraphX, originally created by Luca Mari.
@@ -59,7 +61,7 @@ Se vuoi aprire modelli esistenti, ti servono anche:
 
 - il file JSON del modello;
 - eventuali file JSON di sottomodelli o file NetLogo `.nlogo` / `.nlogox`;
-- eventuali file CSV usati dal modello tramite `readData(...)`.
+- eventuali file CSV, XLS o XLSX usati dal modello tramite `readData(...)`.
 
 ### 1.3 Quali file devono essere presenti
 
@@ -67,29 +69,39 @@ Se usi l'editor desktop:
 
 - ti basta avere l'app desktop STGraphX;
 - i file dei modelli possono stare in qualunque cartella leggibile dall'app;
-- i sottomodelli e i file CSV è bene che stiano nella stessa cartella del modello, o comunque in posizioni coerenti con i path usati dal modello.
+- i sottomodelli e i file CSV, XLS o XLSX è bene che stiano nella stessa cartella del modello, o comunque in posizioni coerenti con i path usati dal modello.
 
 Se usi l'editor web:
 
 - deve esistere una pagina dell'editor già predisposta;
-- i file del modello, dei sottomodelli e dei CSV devono essere raggiungibili dal browser.
+- i file del modello, dei sottomodelli e dei dati CSV, XLS o XLSX devono essere raggiungibili dal browser.
 
-### 1.3.1 Collegare dati CSV nell'editor
+### 1.3.1 Collegare dati nell'editor
 
-Per usare un CSV in un parametro senza copiarne il contenuto nel file JSON del
-modello, apri **File > Manage data links** e scegli **Add CSV...**. La finestra
+Per usare un file CSV, XLS o XLSX in un parametro senza copiarne il contenuto nel file JSON del
+modello, apri **File > Manage data links and secrets** e scegli **Add data...**. La finestra
 elenca tutti i collegamenti salvati dal modello e permette di rimuoverli uno a
 uno. Il modello conserva nel JSON il percorso relativo e un identificatore del
-collegamento per ciascun CSV; l'editor mantiene inoltre il consenso al file
+collegamento per ciascun file dati; l'editor mantiene inoltre il consenso al file
 quando il browser lo permette. Alla riapertura prova quindi il collegamento
 salvato e la cartella del modello. Mostra un warning soltanto se uno o più file
 collegati non sono disponibili.
 
-Nel valore di un parametro, digita `readData("` e seleziona uno dei CSV
+Nel valore di un parametro, digita `readData("` e seleziona uno dei file dati
 suggeriti: con Invio o doppio clic viene completato il percorso tra virgolette.
 Fuori dalla chiamata, il doppio clic inserisce l'espressione completa, ad
-esempio `readData("values.csv")`. Il CSV deve essere rettangolare, cioè ogni
-riga non vuota deve avere lo stesso numero di colonne.
+esempio `readData("values.csv")` oppure `readData("values.xlsx")`. Il CSV deve
+essere rettangolare, cioè ogni riga non vuota deve avere lo stesso numero di
+colonne. Per XLS e XLSX DSGraph legge il primo foglio non vuoto e lo converte
+in una matrice rettangolare; le celle vuote interne valgono `0` e i numeri
+testuali con virgola decimale, come `0,012`, sono convertiti in numeri.
+Il numero di foglio è 1-based: `readData("values.xlsx", 2)` legge il secondo
+foglio. Con `readData("values.xlsx", 2, 3, 4)` ottieni la cella alla riga 3,
+colonna 4; aggiungendo riga e colonna finali ottieni un intervallo rettangolare.
+Le celle oltre l'area compilata del foglio valgono `0`, così l'intervallo può
+rimanere invariato quando aggiungi dati successivamente. Un intervallo con una
+sola riga o colonna restituisce un array; è una matrice solo se entrambe le
+dimensioni sono maggiori di `1`.
 
 ### 1.4 Dove devono stare i file
 
@@ -97,7 +109,7 @@ Nel caso più semplice:
 
 - metti il modello principale `.json` in una cartella;
 - metti nella stessa cartella anche gli eventuali sottomodelli;
-- metti nelle sottocartelle o nella stessa cartella gli eventuali file CSV;
+- metti nelle sottocartelle o nella stessa cartella gli eventuali file CSV, XLS o XLSX;
 - usa nei modelli path coerenti con questa struttura.
 
 Questo è particolarmente importante per:
@@ -194,7 +206,7 @@ Ti serve:
 Se il modello usa risorse esterne, servono anche:
 
 - i file JSON dei sottomodelli;
-- i file CSV letti da `readData(...)`.
+- i file CSV, XLS o XLSX letti da `readData(...)`.
 
 ### 2.3 Quali file devono essere presenti
 
@@ -205,7 +217,7 @@ Perché il player funzioni, in generale devono essere presenti:
 - il bundle del player oppure i file sorgente del player;
 - il file JSON del modello;
 - eventuali sottomodelli;
-- eventuali file CSV.
+- eventuali file CSV, XLS o XLSX.
 
 La configurazione consigliata è:
 
@@ -250,7 +262,7 @@ La regola pratica è:
 
 - la pagina HTML deve poter leggere `player-runtime-loader.js`;
 - il loader deve poter leggere il bundle del player;
-- il modello deve poter leggere gli eventuali sottomodelli e CSV usando path validi rispetto alla posizione del modello o della pagina, secondo i casi gestiti dal runtime.
+- il modello deve poter leggere gli eventuali sottomodelli e file CSV, XLS o XLSX usando path validi rispetto alla posizione del modello o della pagina, secondo i casi gestiti dal runtime.
 
 ### 2.5 Serve un server web?
 
@@ -271,7 +283,7 @@ L'uso diretto aprendo `mypage.html` via `file:` non è consigliato, perché può
 
 - modello JSON;
 - sottomodelli;
-- file CSV;
+- file CSV, XLS o XLSX;
 - script del player.
 
 ### 2.6 Come si usa
@@ -332,7 +344,7 @@ Per l'API headless in Node.js ti serve:
 Se il modello li usa, servono anche:
 
 - sottomodelli JSON;
-- file CSV.
+- file CSV, XLS o XLSX.
 
 ### 3.3 Quali file devono essere presenti
 
@@ -399,13 +411,13 @@ Per l'API web:
 
 - la tua pagina HTML e il loader devono stare in una posizione coerente;
 - il path nel `src` del player deve puntare davvero al modello JSON;
-- i sottomodelli e i CSV devono essere raggiungibili dai path usati dal modello.
+- i sottomodelli e i file CSV, XLS o XLSX devono essere raggiungibili dai path usati dal modello.
 
 Per l'API headless Node.js:
 
 - i file JavaScript del runtime devono stare in posizioni che il tuo script possa importare;
 - il modello JSON deve stare in un path corretto rispetto allo script o alle opzioni passate al runtime;
-- se usi `data` invece di `src`, devi comunque indicare un `basePath` corretto quando servono sottomodelli o CSV.
+- se usi `data` invece di `src`, devi comunque indicare un `basePath` corretto quando servono sottomodelli o file CSV, XLS o XLSX.
 
 ### 3.5 Serve un server web?
 

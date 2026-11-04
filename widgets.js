@@ -32,7 +32,7 @@ function addTableWidget(at = null) {
     showHistory: false,
     expandNonScalarValues: false,
     tableTextAlign: "left",
-    tableDecimalDigits: null,
+    tableDecimalDigits: 2,
     tableScrolling: "last",
     rows: [],
     columns: [],
@@ -872,6 +872,24 @@ function setWidgetKeyboardValue(widget, direction, pressed) {
   }
 }
 
+function stepSelectedSliderFromKeyboard(key) {
+  if ((key !== "ArrowUp" && key !== "ArrowDown") || ui?.selected?.type !== "widget") return false;
+  const widget = graph.widgets.find((item) => item.id === ui.selected.id);
+  if (!widget || widget.type !== "slider") return false;
+  const sourceNode = getNodeByName(widget.source);
+  if (sourceNode?.shape === "diamond" && isExecutionFrozen()) return false;
+  sanitizeSliderWidgetOptions(widget);
+  const direction = key === "ArrowUp" ? 1 : -1;
+  const nextValue = snapSliderValue(Number(widget.value) + (direction * Number(widget.step)), widget.min, widget.max, widget.step);
+  if (nextValue === widget.value) return true;
+  widget.value = nextValue;
+  applySliderWidgetValueToNode(widget);
+  refreshSidebar();
+  scheduleFileStatusRefresh();
+  renderWidgets();
+  return true;
+}
+
 window.addEventListener("keydown", (evt) => {
   const capture = ui?.widgetKeyBindingCapture;
   if (capture) {
@@ -893,6 +911,11 @@ window.addEventListener("keydown", (evt) => {
     return;
   }
   if (evt.repeat || evt.ctrlKey || evt.metaKey || evt.altKey || evt.shiftKey || widgetKeyboardInputTarget(evt.target) || document.querySelector(".modal-overlay:not(.hidden)")) return;
+  if (stepSelectedSliderFromKeyboard(evt.key)) {
+    evt.preventDefault();
+    evt.stopImmediatePropagation();
+    return;
+  }
   const matches = [];
   graph.widgets.forEach((widget) => {
     if (widget.type === "button") {
@@ -1001,6 +1024,11 @@ function snapSliderValue(value, min, max, step) {
 
 function applyWidgetDrivenNodeValues() {
   graph.nodes.forEach((node) => {
+    // Decision-model values are supplied asynchronously just before the graph
+    // is evaluated.  Widget refreshes must not erase them mid time-step.
+    if (node.decisionModel) {
+      return;
+    }
     node.externalValueEnabled = false;
     node.externalValue = null;
   });
@@ -2376,53 +2404,69 @@ function expandedTableCells(widget, nodeMap = buildNodeNameMap()) {
   });
 }
 
-function expandedTableMatrix(widget, nodeMap = buildNodeNameMap()) {
+function expandedTableGrid(widget, nodeMap = buildNodeNameMap()) {
   const displayedCols = widgetDisplayedTableColumns(widget, nodeMap);
-  if (displayedCols.length !== 1 || displayedCols[0] === "time") {
-    return null;
+  if (!displayedCols.length || displayedCols.includes("time")) return null;
+  const columns = [];
+  let rowCount = 0;
+  for (const colName of displayedCols) {
+    const node = nodeMap.get(colName);
+    const value = node?.computedValue;
+    if (node?.computedError || !Array.isArray(value)) return null;
+    const label = tableColumnLabel(widget, colName);
+    if (value.length && value.every(Array.isArray)) {
+      const width = value[0]?.length ?? 0;
+      if (!width || !value.every((row) => row.length === width)) return null;
+      for (let column = 0; column < width; column += 1) {
+        columns.push({
+          colName,
+          label: displayedCols.length === 1 ? `[${column}]` : `${label} [${column}]`,
+          rowCount: value.length,
+          valueAt: (row) => value[row]?.[column],
+        });
+      }
+    } else {
+      columns.push({ colName, label, rowCount: value.length, valueAt: (row) => value[row] });
+    }
+    rowCount = Math.max(rowCount, value.length);
   }
-  const node = nodeMap.get(displayedCols[0]);
-  const matrix = node?.computedValue;
-  if (node?.computedError || !Array.isArray(matrix) || matrix.length === 0 || !matrix.every(Array.isArray)) {
-    return null;
-  }
-  const columnCount = matrix[0].length;
-  if (!matrix.every((row) => row.length === columnCount)) {
-    return null;
-  }
-  return { name: displayedCols[0], matrix, columnCount };
+  return rowCount && columns.length ? { columns, rowCount } : null;
 }
 
 function renderExpandedTableWidgetBody(body, widget, nodeMap = buildNodeNameMap()) {
-  const expandedMatrix = expandedTableMatrix(widget, nodeMap);
-  if (expandedMatrix) {
+  const expandedGrid = expandedTableGrid(widget, nodeMap);
+  if (expandedGrid) {
     const table = document.createElement("table");
     applyTableDisplayStyle(table, widget);
     const thead = document.createElement("thead");
     const headRow = document.createElement("tr");
     const corner = document.createElement("th");
-    corner.textContent = expandedMatrix.name;
+    corner.textContent = t("widget.index");
     headRow.appendChild(corner);
-    for (let column = 0; column < expandedMatrix.columnCount; column += 1) {
+    expandedGrid.columns.forEach((column) => {
       const th = document.createElement("th");
-      th.textContent = `[${column}]`;
+      th.textContent = column.label;
+      applyTableColumnStyle(th, widget, column.colName);
       headRow.appendChild(th);
-    }
+    });
     thead.appendChild(headRow);
     table.appendChild(thead);
     const tbody = document.createElement("tbody");
-    expandedMatrix.matrix.forEach((matrixRow, rowIndex) => {
+    for (let rowIndex = 0; rowIndex < expandedGrid.rowCount; rowIndex += 1) {
       const row = document.createElement("tr");
       const rowHeader = document.createElement("th");
       rowHeader.textContent = `[${rowIndex}]`;
       row.appendChild(rowHeader);
-      for (let column = 0; column < expandedMatrix.columnCount; column += 1) {
+      expandedGrid.columns.forEach((column) => {
         const td = document.createElement("td");
-        td.textContent = formatTableValue(matrixRow[column], widget);
+        applyTableColumnStyle(td, widget, column.colName);
+        td.textContent = rowIndex < column.rowCount
+          ? formatTableValue(column.valueAt(rowIndex), widget, column.colName)
+          : "-";
         row.appendChild(td);
-      }
+      });
       tbody.appendChild(row);
-    });
+    }
     table.appendChild(tbody);
     body.appendChild(table);
     return;
@@ -4120,6 +4164,14 @@ function finishEdgeCreateFromClient(clientX, clientY) {
   ui.edgeCreate = null;
   ui.edgeCreateHoverId = null;
   ui.edgeCreateLastPoint = null;
+
+  // A click on a node's central port starts link creation. A double-click on
+  // that same area opens the node editor, so it must not also report a
+  // self-link error between the two clicks.
+  if (toId === fromId) {
+    render();
+    return;
+  }
 
   if (toId != null) {
     let created = false;

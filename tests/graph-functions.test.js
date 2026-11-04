@@ -78,6 +78,10 @@ assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("pos([-2,
 assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("range(1, 6)").value, [1, 2, 3, 4, 5]);
 assert.equal(context.window.GraphSemantics.evaluateValueExpression("size(range(1, 6))").value, 5);
 assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("array(2, 2, $0+$1)").value, [[0, 1], [1, 2]]);
+assert.deepEqual(scope.appendRow([[1, 2], [3, 4]], [5, 6]), [[1, 2], [3, 4], [5, 6]]);
+assert.deepEqual(scope.appendRow([[1, 2], [3, 4]], [5, 6], 0), [[1, 2], [3, 4], [5, 6]]);
+assert.deepEqual(scope.appendRow([[1, 2], [3, 4]], [5, 6], 1), [[5, 6], [1, 2], [3, 4]]);
+assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("appendRow([[1,2],[3,4]], [5,6], 1)").value, [[5, 6], [1, 2], [3, 4]]);
 assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("3 # [4,5]").value, [3, 4, 5]);
 assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("[3,4] # 5").value, [3, 4, 5]);
 assert.deepEqual(context.window.GraphSemantics.evaluateValueExpression("[1,2] # [3,4]").value, [1, 2, 3, 4]);

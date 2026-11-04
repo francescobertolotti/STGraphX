@@ -1671,7 +1671,7 @@
         deepClone: runtimeShared.deepClone,
         localFunctionsForSemantics: (model) => Array.isArray(model?.localFunctions) ? model.localFunctions : [],
         globalParameterNodesForModel: (model, targetNodeId = null) => (model?.nodes || []).filter((node) =>
-          node?.shape === "diamond" && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
+          (node?.shape === "diamond" || node?.shape === "ellipse") && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
         referencedGlobalParameterNodesForTarget: (model, targetNode, fieldKey = "value") => {
           if (!targetNode) {
             return [];
@@ -1681,7 +1681,7 @@
             : String(targetNode.valueExpression ?? "");
           const refs = collectExpressionIdentifierReferences(expr);
           return (model?.nodes || []).filter((node) =>
-            node?.shape === "diamond"
+            (node?.shape === "diamond" || node?.shape === "ellipse")
             && node.global === true
             && node.id !== targetNode?.id
             && refs.has(String(node.name ?? "")));
@@ -1730,10 +1730,7 @@
           if (!/\breadData\s*\(/.test(text)) {
             return { ok: true };
           }
-          if (!options.allowReadData) {
-            return { ok: false, message: "readData is only available in parameters" };
-          }
-          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1\s*\)/g;
+          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
           const callCount = (text.match(/\breadData\s*\(/g) || []).length;
           const paths = [];
           literalPattern.lastIndex = 0;
@@ -1745,7 +1742,7 @@
             match = literalPattern.exec(text);
           }
           if (paths.length !== callCount) {
-            return { ok: false, message: "readData expects a string literal path" };
+            return { ok: false, message: "readData expects a string literal path and numeric spreadsheet selection" };
           }
           const invalidPath = paths.find((path) => !runtimeShared.normalizeReadDataPath(path));
           if (invalidPath !== undefined) {
@@ -1754,7 +1751,7 @@
           return { ok: true };
         },
         extractReadDataPaths: (expression) => {
-          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1\s*\)/g;
+          const literalPattern = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
           const paths = [];
           literalPattern.lastIndex = 0;
           let match = literalPattern.exec(String(expression ?? ""));
@@ -1766,17 +1763,7 @@
           }
           return paths;
         },
-        parseCsvMatrix: (text) => {
-          const lines = String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim().length > 0);
-          if (!lines.length) {
-            throw new Error("readData CSV is empty");
-          }
-          return lines.map((line) => line.split(",").map((cell) => {
-            const trimmed = String(cell ?? "").trim();
-            const value = Number(trimmed);
-            return Number.isFinite(value) ? value : trimmed;
-          }));
-        },
+        parseReadDataFile: global.DSGraphReadData?.parseReadDataFile,
         normalizeSubmodelPath: runtimeShared.normalizeSubmodelPath,
         isSubmodelNode,
         getSubmodelTemplate: (modelPath) => {
@@ -1850,6 +1837,13 @@
                     throw new Error(`Failed to load ${relativePath}`);
                   }
                   return response.text();
+                },
+                async arrayBuffer() {
+                  const response = await fetch(absoluteUrl);
+                  if (!response.ok) {
+                    throw new Error(`Failed to load ${relativePath}`);
+                  }
+                  return response.arrayBuffer();
                 },
               };
             },

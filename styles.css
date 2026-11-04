@@ -2307,6 +2307,59 @@ button:disabled {
   -webkit-overflow-scrolling: touch;
 }
 
+.parameter-fitting-card {
+  width: min(660px, calc(100vw - 40px));
+  max-width: calc(100vw - 20px);
+  height: min(88vh, 760px);
+  max-height: calc(100vh - 20px);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.parameter-fitting-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 0.75fr);
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.parameter-fitting-controls label,
+.parameter-fitting-parameters > strong {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.parameter-fitting-parameters,
+.parameter-fitting-advanced {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.parameter-fitting-row {
+  display: grid;
+  grid-template-columns: 180px 100px 100px;
+  gap: 8px;
+  align-items: center;
+  justify-content: start;
+}
+
+.parameter-fitting-row label { display: flex; align-items: center; gap: 8px; height: 100%; color: var(--text); }
+.parameter-fitting-row label input { margin: 0; }
+.parameter-fitting-progress { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.9rem; }
+.parameter-fitting-progress progress { flex: 1; min-width: 160px; accent-color: var(--accent); }
+
+@media (max-width: 560px) {
+  .parameter-fitting-controls { grid-template-columns: 1fr; }
+  .parameter-fitting-row { grid-template-columns: minmax(0, 1fr) 1fr 1fr; }
+}
+
 .sensitivity-analysis-intro {
   margin: 0;
   color: var(--muted);

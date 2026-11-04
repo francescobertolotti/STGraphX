@@ -36,6 +36,7 @@
       onTimedExecutionStopped = null,
       hasStrictExecutionBlock = () => false,
       buildEvaluationEnv = null,
+      prepareDecisionModels = null,
       setIntervalFn = global.setInterval?.bind(global),
       clearIntervalFn = global.clearInterval?.bind(global),
       nowFn = () => Date.now(),
@@ -288,6 +289,7 @@
       } else {
         session.promotePending();
       }
+      if (typeof prepareDecisionModels === "function" && !(await prepareDecisionModels(nextTime))) return { ok: false, breakpointHit: false };
 
       const stepResult = session.evaluateAtTime(nextTime, evaluationEnv());
       execution.currentTime = nextTime;
@@ -416,6 +418,7 @@
           if (continuing || idx > 0) {
             session.promotePending();
           }
+          if (typeof prepareDecisionModels === "function" && !(await prepareDecisionModels(timeValue))) return;
           const stepResult = session.evaluateAtTime(timeValue, evaluationEnv());
           successCount = stepResult.successCount;
           totalErrorCount += stepResult.errorCount;

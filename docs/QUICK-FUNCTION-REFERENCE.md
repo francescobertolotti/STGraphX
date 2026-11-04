@@ -149,12 +149,9 @@ A numeric sequence with exclusive end value.
 
 ### `readData`
 
-`readData(path)`
+`readData(path[, sheet[, row, column[, endRow, endColumn]]])`
 
-Matrix of numeric and/or textual values read from a CSV file. Available only in parameters. To link a file without including it in JSON, use File > Manage data links: its path and link identifier are saved with the model and looked up automatically when it is reopened. Then type `readData("` and choose the suggested CSV. Every CSV row must have the same number of columns.
-
-**Examples**
-- `readData("data/values.csv")`
+Matrix of numeric and/or textual values read from a CSV, XLS or XLSX file. Available in expressions of every variable type. For Excel, `readData("file.xlsx")` reads the first non-empty worksheet, while `readData("file.xlsx", 2)` reads worksheet 2. Coordinates are 1-based and may be numbers or numeric expressions, for example `readData("file.xlsx", region, 2, 4, 492, 9)`. A one-row or one-column range returns an array; both dimensions must exceed `1` to return a matrix. Blank Excel cells and cells outside the populated area return `0`; Italian decimal-comma text such as `0,012` is converted. CSV files must be rectangular and do not accept selections. An algebraic node that uses readData can be marked global.
 
 ---
 
@@ -209,12 +206,13 @@ Appends or prepends an element to a vector, concatenates two vectors, or appends
 
 ### `appendRow`
 
-`appendRow(matrix, row)`
+`appendRow(matrix, row[, position])`
 
-A copy of the matrix with a new row appended at the end. For agent matrices it adds a new agent.
+A copy of the matrix with a new row. `position=0` (default) appends it at the end; `position=1` inserts it at the beginning. For agent matrices it adds a new agent.
 
 **Examples**
 - `appendRow(agents, [3,1])`
+- `appendRow(agents, [3,1], 1)`
 
 ---
 
@@ -598,6 +596,17 @@ Normal distribution; mu defaults to 0 and sigma to 1. If x is omitted it samples
 - `gaussian([0,1])`
 - `gaussian([0,1], 0, 0)`
 - `gaussian([0,1], 0.95, 2)`
+
+---
+
+### `linearRegression`
+
+`linearRegression(x, y)`
+
+Ordinary linear regression of `y` on `x`. Returns `[slope, intercept]`; both vectors must be numeric, have the same length, include at least two values, and `x` must contain at least two distinct values.
+
+**Examples**
+- `linearRegression([1,2,3], [3,5,7]) -> [2,1]`
 
 ---
 

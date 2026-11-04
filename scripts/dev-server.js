@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 const http = require('http');
@@ -25,6 +26,14 @@ const mimeTypes = {
   '.gif': 'image/gif',
   '.ico': 'image/x-icon',
 };
+let sessionApiKey = '';
+
+function localApiKey() {
+  try {
+    const env = fs.readFileSync(path.join(root, '.env.local'), 'utf8');
+    return String(env.match(/^OPENAI_API_KEY\s*=\s*(.+)$/m)?.[1] ?? '').trim().replace(/^['"]|['"]$/g, '');
+  } catch (_err) { return ''; }
+}
 
 function safePath(urlPath) {
   const decoded = decodeURIComponent(String(urlPath || '/').split('?')[0]);
@@ -37,6 +46,24 @@ function safePath(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.method === 'POST' && String(req.url).split('?')[0] === '/api/secrets/openai') {
+    let raw = ''; req.on('data', (chunk) => { raw += chunk; }); req.on('end', () => { sessionApiKey = String(JSON.parse(raw || '{}').key || '').trim(); res.writeHead(sessionApiKey ? 204 : 400); res.end(); }); return;
+  }
+  if (req.method === 'POST' && String(req.url).split('?')[0] === '/api/decisions') {
+    const key = sessionApiKey || localApiKey();
+    if (!key) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'OpenAI API key is not configured in .env.local' })); return; }
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(raw || '{}');
+        const apiResponse = await fetch('https://api.openai.com/v1/decisions', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'gpt-6-luna', input: String(payload.input ?? ''), questions: payload.questions || [] }) });
+        const body = await apiResponse.text();
+        res.writeHead(apiResponse.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(body);
+      } catch (err) { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: err.message || 'Decision request failed' })); }
+    });
+    return;
+  }
   const filePath = safePath(req.url);
   if (!filePath) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -60,5 +87,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`STGraphX web server: http://${host}:${port}`);
+  console.log(`DSGraph web server: http://${host}:${port}`);
 });

@@ -2563,7 +2563,7 @@
   }
 
   function isGlobalParameterNode(node) {
-    return isParameterNode(node) && Boolean(node?.global);
+    return (isParameterNode(node) || String(node?.shape || "") === "ellipse") && Boolean(node?.global);
   }
 
   function hasExternalValue(node) {
@@ -2613,8 +2613,10 @@
       return node.computedValue;
     };
     const fixedNodes = nodes.filter((node) => !isStateNode(node) && hasExternalValue(node));
-    const parameterNodes = nodes.filter((node) => isParameterNode(node) && !hasExternalValue(node));
-    const algebraicNodes = nodes.filter((node) => !isStateNode(node) && !isParameterNode(node) && !hasExternalValue(node));
+    const parameterNodes = nodes.filter((node) =>
+      (isParameterNode(node) || (node.shape === "ellipse" && node.global)) && !hasExternalValue(node));
+    const algebraicNodes = nodes.filter((node) =>
+      !isStateNode(node) && !isParameterNode(node) && !node.global && !hasExternalValue(node));
     const fixedResults = new Map();
     const stateNodes = runtimePlan.stateNodes;
     const parameterResults = new Map();

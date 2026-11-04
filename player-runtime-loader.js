@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  * Copyright (c) 2026 Luca Mari
+ * Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
  */
 
 (function initSTGraphXPlayerRuntimeLoader(global) {
@@ -17,6 +18,8 @@
   const baseHref = scriptUrl.href.replace(/[^/]*$/u, "");
 
   const sourceFiles = [
+    "vendor/xlsx/xlsx.full.min.js",
+    "read-data.js",
     "i18n-inline.js",
     "graph-functions.js",
     "semantic.js",

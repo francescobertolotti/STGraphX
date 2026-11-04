@@ -58,7 +58,7 @@
             name: typeof n.name === "string" ? n.name : t("node.defaultName", { id: n.id }),
             input: shape === "ellipse" ? Boolean(n.input) : false,
             output: Boolean(n.output),
-            global: shape === "diamond" ? Boolean(n.global) : false,
+            global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
             shape,
             x: Number.isFinite(Number(n.x)) ? Number(n.x) : 200,
             y: Number.isFinite(Number(n.y)) ? Number(n.y) : 200,
@@ -91,6 +91,7 @@
             pendingStateError: "",
             externalValueEnabled: false,
             externalValue: null,
+            decisionModel: n.decisionModel && typeof n.decisionModel === "object" ? { ...n.decisionModel } : null,
             properties: Array.isArray(n.properties)
               ? n.properties.map((p) => ({ key: String(p?.key ?? ""), value: String(p?.value ?? "") }))
               : [],
@@ -128,7 +129,7 @@
           ? data.localFunctions.map((definition) => sanitizeLocalFunctionDefinition(definition))
           : [],
         externalData: Array.isArray(data?.externalData)
-          ? data.externalData.map((entry) => ({ id: String(entry?.id ?? ""), path: String(entry?.path ?? ""), type: "csv" })).filter((entry) => entry.path)
+          ? data.externalData.map((entry) => ({ id: String(entry?.id ?? ""), path: String(entry?.path ?? ""), type: String(entry?.type ?? "csv") })).filter((entry) => entry.path)
           : [],
         debug: {
           watches: Array.isArray(data?.debug?.watches) ? data.debug.watches.map((name) => String(name ?? "")) : [],
@@ -157,7 +158,7 @@
       return deepClone(template);
     }
 
-    function readDataFromModelCache(model, relativePath) {
+    function readDataFromModelCache(model, relativePath, ...selection) {
       const normalizedPath = normalizeReadDataPath(relativePath);
       if (!normalizedPath) {
         throw new Error("readData path is invalid");
@@ -168,7 +169,16 @@
       if (!cache || !Object.prototype.hasOwnProperty.call(cache, normalizedPath)) {
         throw new Error(`readData file is unavailable: ${normalizedPath}`);
       }
-      return cache[normalizedPath];
+      const value = cache[normalizedPath];
+      if (!value?.__readDataWorkbook) {
+        if (selection.length) throw new Error("readData selection is only available for XLS and XLSX files");
+        return value;
+      }
+      const readData = global.DSGraphReadData;
+      if (typeof readData?.selectSpreadsheetData !== "function") {
+        throw new Error("readData spreadsheet support is unavailable");
+      }
+      return readData.selectSpreadsheetData(value, ...selection);
     }
 
     function buildExecutionGlobalsForModel(model, rootExecution, timeValue) {
@@ -193,7 +203,7 @@
           }
           return value;
         },
-        readData: (path) => readDataFromModelCache(model, path),
+        readData: (path, ...selection) => readDataFromModelCache(model, path, ...selection),
       };
     }
 
@@ -219,7 +229,8 @@
 
     function evaluateParameterNodesForModel(model, timeValue, rootExecution) {
       const globals = buildExecutionGlobalsForModel(model, rootExecution, timeValue);
-      const parameterNodes = (model?.nodes || []).filter((node) => node?.shape === "diamond");
+      const parameterNodes = (model?.nodes || []).filter((node) =>
+        node?.shape === "diamond" || (node?.shape === "ellipse" && node.global));
       const pending = new Set();
       const resolved = new Set();
 
@@ -337,7 +348,7 @@
         isStateNode(node) || (node.shape === "ellipse" && !node.externalValueEnabled));
       const pending = new Set();
       const resolved = new Set((model.nodes || [])
-        .filter((node) => node.shape === "diamond" || (node.shape === "ellipse" && node.externalValueEnabled))
+        .filter((node) => node.shape === "diamond" || (node.shape === "ellipse" && (node.global || node.externalValueEnabled)))
         .map((node) => node.id));
 
       (model.nodes || []).forEach((node) => {

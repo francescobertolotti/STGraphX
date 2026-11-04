@@ -66,6 +66,7 @@
             <button id="addEllipseNodeItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.ellipse"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">○</span><span data-i18n="menu.insert.ellipse"></span></span><span class="menu-shortcut">Alt+2</span></button>
             <button id="addDiamondNodeItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.diamond"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">◇</span><span data-i18n="menu.insert.diamond"></span></span><span class="menu-shortcut">Alt+3</span></button>
             <button id="addSubmodelNodeItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.submodel"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">▣</span><span data-i18n="menu.insert.submodel"></span></span><span class="menu-shortcut">Alt+4</span></button>
+            <button id="addDecisionNodeItem" class="menu-command" type="button"><span class="menu-command-label">⬡ <span>Decision model</span></span><span class="menu-shortcut">Alt+5</span></button>
             <hr class="menu-sep" />
             <div class="menu-section-title" data-i18n="menu.insert.group.graph"></div>
             <button id="qualitativeGraphBuilderItem" class="menu-command" type="button" data-title-i18n="tooltip.menu.insert.qualitativeGraph"><span class="menu-command-label"><span class="menu-item-icon" aria-hidden="true">⌘</span><span data-i18n="menu.insert.qualitativeGraph"></span></span></button>
@@ -126,6 +127,7 @@
           <div class="menu-panel" id="toolsMenu">
             <button id="functionalLoopDiagramBtn" class="menu-command" type="button" data-title-i18n="tooltip.menu.tools.functionalLoops"><span data-i18n="menu.tools.functionalLoops"></span></button>
             <button id="sensitivityAnalysisBtn" class="menu-command" type="button" data-i18n="menu.tools.sensitivity" data-title-i18n="tooltip.menu.tools.sensitivity"></button>
+            <button id="parameterFittingBtn" class="menu-command" type="button" data-i18n="menu.tools.fitting" data-title-i18n="tooltip.menu.tools.fitting"></button>
             <button id="scenarioManagerBtn" class="menu-command" type="button" data-i18n="menu.tools.scenarios" data-title-i18n="tooltip.menu.tools.scenarios"></button>
           </div>
         </div>
@@ -272,6 +274,7 @@
                   <option value="ellipse" data-i18n="shape.ellipse"></option>
                   <option value="diamond" data-i18n="shape.diamond"></option>
                   <option value="submodel" data-i18n="shape.submodel"></option>
+                  <option value="decision">Decision model</option>
                 </select>
 
                 <div class="node-flags-col">
@@ -295,6 +298,13 @@
             </div>
 
             <div class="panel-section compact-panel-section node-formula-section">
+              <div id="decisionModelConfig" class="hidden">
+                <label for="decisionInstructionsInput"><strong>Instructions</strong></label><textarea id="decisionInstructionsInput" rows="3"></textarea>
+                <label for="decisionTypeInput">Decision type</label><select id="decisionTypeInput"><option value="predicate">predicate</option><option value="score">score</option><option value="choice">choice</option></select>
+                <label for="decisionInputInput">Input</label><textarea id="decisionInputInput" rows="2"></textarea>
+                <label id="decisionRangeLabel" for="decisionRangeInput">Score range (min,max)</label><input id="decisionRangeInput" type="text" placeholder="0,10" />
+                <label id="decisionChoicesLabel" for="decisionChoicesInput">Choices (comma-separated)</label><input id="decisionChoicesInput" type="text" placeholder="0,1" />
+              </div>
               <label id="nodeModelPathLabel" for="nodeModelPathInput" class="hidden" data-i18n="label.submodelPath" data-title-i18n="tooltip.node.submodelPath"></label>
               <input id="nodeModelPathInput" class="hidden" type="text" data-title-i18n="tooltip.node.submodelPath" />
               <div id="submodelActionRow" class="row2-exec hidden">
@@ -510,6 +520,7 @@
         <div id="expressionEditorResizeHandle" class="expression-editor-resize-handle" aria-hidden="true"></div>
       </div>
     </div>
+    <div id="decisionEditorModal" class="modal-backdrop hidden"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>Decision model</h3><button id="decisionEditorCloseBtn" class="icon-btn" type="button">×</button></div><label><strong>Instructions</strong><textarea id="decisionEditorInstructions" rows="4"></textarea></label><label>Decision type<select id="decisionEditorType"><option value="predicate">predicate</option><option value="score">score</option><option value="choice">choice</option></select></label><label>Input<textarea id="decisionEditorInput" rows="3"></textarea></label><label>Score range (min,max)<input id="decisionEditorRange" type="text" /></label><label>Choices (comma-separated)<input id="decisionEditorChoices" type="text" /></label><div class="modal-actions"><button id="decisionEditorSaveBtn" type="button">Save</button></div></div></div>
     <div id="functionsHelpModal" class="modal-backdrop hidden">
       <div class="modal-card functions-help-card" role="dialog" aria-modal="true" aria-labelledby="functionsHelpTitle">
         <div class="modal-head">
@@ -540,13 +551,15 @@
     <div id="dataLinksModal" class="modal-backdrop hidden">
       <div class="modal-card data-links-card" role="dialog" aria-modal="true" aria-labelledby="dataLinksTitle">
         <div class="modal-head">
-          <h3 id="dataLinksTitle" data-i18n="dataLinks.title"></h3>
+          <h3 id="dataLinksTitle">Manage data links and secrets</h3>
           <button id="dataLinksCloseBtn" class="icon-btn modal-close-btn" type="button" data-i18n-aria-label="aria.close">×</button>
         </div>
         <div class="help-intro" data-i18n="dataLinks.intro"></div>
         <div id="dataLinksList" class="data-links-list"></div>
+        <label for="openaiApiKeyInput">OpenAI API key (kept only for this local session)</label><input id="openaiApiKeyInput" type="password" autocomplete="off" />
         <div class="modal-actions">
-          <button id="addLinkedDataBtn" type="button" data-i18n="dataLinks.addCsv"></button>
+          <button id="addLinkedDataBtn" type="button" data-i18n="dataLinks.addData"></button>
+          <button id="saveOpenaiApiKeyBtn" type="button">Save API key</button>
           <button id="dataLinksDismissBtn" type="button" data-i18n="action.close"></button>
         </div>
       </div>
@@ -710,6 +723,28 @@
         <div class="modal-actions">
           <button id="sensitivityAnalysisDismissBtn" type="button" data-i18n="action.close"></button>
         </div>
+      </div>
+    </div>
+    <div id="parameterFittingModal" class="modal-backdrop modal-modeless hidden">
+      <div class="modal-card parameter-fitting-card" role="dialog" aria-modal="false" aria-labelledby="parameterFittingTitle">
+        <div class="modal-head"><h3 id="parameterFittingTitle" data-i18n="fitting.title"></h3><button id="parameterFittingCloseBtn" class="icon-btn modal-close-btn" type="button" data-i18n-aria-label="aria.close">×</button></div>
+        <p class="sensitivity-analysis-intro" data-i18n="fitting.intro"></p>
+        <div class="parameter-fitting-controls">
+          <label for="fittingObservedSelect" data-i18n="fitting.observed" data-title-i18n="tooltip.fitting.observed"></label><select id="fittingObservedSelect" data-title-i18n="tooltip.fitting.observed"></select>
+          <label for="fittingTargetSelect" data-i18n="fitting.target" data-title-i18n="tooltip.fitting.target"></label><select id="fittingTargetSelect" data-title-i18n="tooltip.fitting.target"></select>
+          <label for="fittingPopulationInput" data-i18n="fitting.population" data-title-i18n="tooltip.fitting.population"></label><input id="fittingPopulationInput" type="number" min="4" max="200" value="20" step="1" data-title-i18n="tooltip.fitting.population" />
+          <label for="fittingGenerationsInput" data-i18n="fitting.generations" data-title-i18n="tooltip.fitting.generations"></label><input id="fittingGenerationsInput" type="number" min="1" max="1000" value="30" step="1" data-title-i18n="tooltip.fitting.generations" />
+        </div>
+        <div id="fittingParameters" class="parameter-fitting-parameters" aria-live="polite"></div>
+        <details class="parameter-fitting-advanced"><summary data-i18n="fitting.advanced" data-title-i18n="tooltip.fitting.advanced"></summary><div class="parameter-fitting-controls">
+          <label for="fittingElitismInput" data-i18n="fitting.elitism"></label><input id="fittingElitismInput" type="number" min="1" max="50" value="2" step="1" />
+          <label for="fittingCrossoverInput" data-i18n="fitting.crossover"></label><input id="fittingCrossoverInput" type="number" min="0" max="1" value="0.8" step="0.05" />
+          <label for="fittingMutationInput" data-i18n="fitting.mutation"></label><input id="fittingMutationInput" type="number" min="0" max="1" value="0.18" step="0.01" />
+        </div></details>
+        <div class="parameter-fitting-progress"><progress id="fittingProgress" max="1" value="0"></progress><span id="fittingProgressLabel" aria-live="polite"></span></div>
+        <div class="sensitivity-analysis-toolbar"><button id="fittingRunBtn" class="small-btn" type="button" data-i18n="fitting.run"></button><button id="fittingCancelBtn" class="small-btn" type="button" data-i18n="fitting.cancel" disabled></button><button id="fittingReportBtn" class="small-btn" type="button" data-i18n="fitting.report" disabled></button><span id="parameterFittingStatus" class="sensitivity-analysis-status" aria-live="polite"></span></div>
+        <div id="parameterFittingResults" class="sensitivity-analysis-results" aria-live="polite"></div>
+        <div class="modal-actions"><button id="parameterFittingDismissBtn" type="button" data-i18n="action.close"></button></div>
       </div>
     </div>
     <div id="watchDebuggerModal" class="modal-backdrop modal-modeless hidden">
@@ -925,6 +960,9 @@
     </div>
     <div id="appTooltip" class="app-tooltip hidden" role="tooltip" aria-hidden="true"></div>
 
+    <script src="vendor/xlsx/xlsx.full.min.js"></script>
+    <script src="read-data.js"></script>
+    <script src="decision-model.js"></script>
     <script src="graph-functions.js"></script>
     <script src="semantic.js"></script>
     <script src="i18n-inline.js"></script>
@@ -942,6 +980,7 @@
     <script src="netlogo-web-support.js"></script>
     <script src="runtime-core.js"></script>
     <script src="sensitivity-analysis-core.js"></script>
+    <script src="parameter-fitting-core.js"></script>
     <script src="runtime-shared.js"></script>
     <script src="platform/platform-contract.js"></script>
     <script src="platform/tauri-platform.js"></script>

@@ -65,6 +65,7 @@ const runTimedToggleBtn = document.getElementById("runTimedToggleBtn");
 const runResetBtn = document.getElementById("runResetBtn");
 const functionalLoopDiagramBtn = document.getElementById("functionalLoopDiagramBtn");
 const sensitivityAnalysisBtn = document.getElementById("sensitivityAnalysisBtn");
+const parameterFittingBtn = document.getElementById("parameterFittingBtn");
 const scenarioManagerBtn = document.getElementById("scenarioManagerBtn");
 const analyzeModelBtn = document.getElementById("analyzeModelBtn");
 const watchDebuggerBtn = document.getElementById("watchDebuggerBtn");
@@ -94,6 +95,17 @@ const recentModelsSection = document.getElementById("recentModelsSection");
 const clearRecentModelsBtn = document.getElementById("clearRecentModelsBtn");
 const recentModelsMenuBtn = document.getElementById("recentModelsMenuBtn");
 const loadJsonInput = document.getElementById("loadJsonInput");
+const addDecisionNodeItem = document.getElementById("addDecisionNodeItem");
+const decisionModelConfig = document.getElementById("decisionModelConfig");
+const decisionInstructionsInput = document.getElementById("decisionInstructionsInput");
+const decisionTypeInput = document.getElementById("decisionTypeInput");
+const decisionInputInput = document.getElementById("decisionInputInput");
+const decisionRangeInput = document.getElementById("decisionRangeInput");
+const decisionChoicesInput = document.getElementById("decisionChoicesInput");
+const decisionRangeLabel = document.getElementById("decisionRangeLabel");
+const decisionChoicesLabel = document.getElementById("decisionChoicesLabel");
+const openaiApiKeyInput = document.getElementById("openaiApiKeyInput");
+const saveOpenaiApiKeyBtn = document.getElementById("saveOpenaiApiKeyBtn");
 const snapToGridInput = document.getElementById("snapToGridInput");
 const showGridInput = document.getElementById("showGridInput");
 const highlightNodeEdgesInput = document.getElementById("highlightNodeEdgesInput");
@@ -239,6 +251,14 @@ const expressionEditorCloseBtn = document.getElementById("expressionEditorCloseB
 const expressionEditorCancelBtn = document.getElementById("expressionEditorCancelBtn");
 const expressionEditorApplyBtn = document.getElementById("expressionEditorApplyBtn");
 const expressionEditorResizeHandle = document.getElementById("expressionEditorResizeHandle");
+const decisionEditorModal = document.getElementById("decisionEditorModal");
+const decisionEditorCloseBtn = document.getElementById("decisionEditorCloseBtn");
+const decisionEditorInstructions = document.getElementById("decisionEditorInstructions");
+const decisionEditorType = document.getElementById("decisionEditorType");
+const decisionEditorInput = document.getElementById("decisionEditorInput");
+const decisionEditorRange = document.getElementById("decisionEditorRange");
+const decisionEditorChoices = document.getElementById("decisionEditorChoices");
+const decisionEditorSaveBtn = document.getElementById("decisionEditorSaveBtn");
 const functionsHelpBtn = document.getElementById("functionsHelpBtn");
 const eightTupleBtn = document.getElementById("eightTupleBtn");
 const examplesHelpBtn = document.getElementById("examplesHelpBtn");
@@ -314,6 +334,24 @@ const sensitivityImageExportBtn = document.getElementById("sensitivityImageExpor
 const sensitivityAnalysisStatus = document.getElementById("sensitivityAnalysisStatus");
 const sensitivityAnalysisResults = document.getElementById("sensitivityAnalysisResults");
 const sensitivityAnalysisChart = document.getElementById("sensitivityAnalysisChart");
+const parameterFittingModal = document.getElementById("parameterFittingModal");
+const parameterFittingCloseBtn = document.getElementById("parameterFittingCloseBtn");
+const parameterFittingDismissBtn = document.getElementById("parameterFittingDismissBtn");
+const fittingObservedSelect = document.getElementById("fittingObservedSelect");
+const fittingTargetSelect = document.getElementById("fittingTargetSelect");
+const fittingPopulationInput = document.getElementById("fittingPopulationInput");
+const fittingGenerationsInput = document.getElementById("fittingGenerationsInput");
+const fittingParameters = document.getElementById("fittingParameters");
+const fittingElitismInput = document.getElementById("fittingElitismInput");
+const fittingCrossoverInput = document.getElementById("fittingCrossoverInput");
+const fittingMutationInput = document.getElementById("fittingMutationInput");
+const fittingRunBtn = document.getElementById("fittingRunBtn");
+const fittingReportBtn = document.getElementById("fittingReportBtn");
+const fittingCancelBtn = document.getElementById("fittingCancelBtn");
+const fittingProgress = document.getElementById("fittingProgress");
+const fittingProgressLabel = document.getElementById("fittingProgressLabel");
+const parameterFittingStatus = document.getElementById("parameterFittingStatus");
+const parameterFittingResults = document.getElementById("parameterFittingResults");
 const watchDebuggerModal = document.getElementById("watchDebuggerModal");
 const watchDebuggerCloseBtn = document.getElementById("watchDebuggerCloseBtn");
 const watchDebuggerDismissBtn = document.getElementById("watchDebuggerDismissBtn");
@@ -888,8 +926,9 @@ const submodelTemplateCache = new Map();
 const submodelFileHandleCache = new Map();
 const submodelSourceCache = new Map();
 const linkedReadDataFileHandles = new Map();
+let modelLoadGeneration = 0;
 const READ_DATA_CALL_PATTERN = /\breadData\s*\(/;
-const READ_DATA_LITERAL_CALL_PATTERN = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1\s*\)/g;
+const READ_DATA_LITERAL_CALL_PATTERN = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
 function descriptionPropertyKey() {
   return currentLang === "it" ? "descrizione" : "description";
 }
@@ -1031,6 +1070,9 @@ const ui = {
   functionalLoopFocus: null,
   watchPreviousSnapshot: new Map(),
   sensitivityAnalysis: null,
+  parameterFitting: null,
+  parameterFittingDraft: null,
+  parameterFittingCancelRequested: false,
   breakpointLastResult: null,
   localFunctionsEditor: null,
   sidebarCollapsed: false,
@@ -2081,9 +2123,6 @@ function localizeExpressionErrorMessage(message) {
   if (["type", "typeerror"].includes(lower)) {
     return t("error.evalReason.type");
   }
-  if (lower === "readdata is only available in parameters") {
-    return t("expr.error.readDataOnlyParameters");
-  }
   if (lower === "readdata expects a string literal path") {
     return t("expr.error.readDataLiteralPath");
   }
@@ -2105,6 +2144,30 @@ function localizeExpressionErrorMessage(message) {
   }
   if (lower === "readdata csv contains an unterminated quoted field") {
     return t("expr.error.readDataCsvQuotedField");
+  }
+  if (lower === "readdata spreadsheet is empty") {
+    return t("expr.error.readDataSpreadsheetEmpty");
+  }
+  if (lower === "readdata spreadsheet cannot be read") {
+    return t("expr.error.readDataSpreadsheetUnreadable");
+  }
+  if (lower === "readdata spreadsheet support is unavailable") {
+    return t("expr.error.readDataSpreadsheetUnavailable");
+  }
+  if (lower === "readdata supports only csv, xls and xlsx files") {
+    return t("expr.error.readDataUnsupportedFile");
+  }
+  if (lower === "readdata spreadsheet range is invalid" || lower === "readdata spreadsheet selection is invalid") {
+    return t("expr.error.readDataSpreadsheetRangeInvalid");
+  }
+  if (lower === "readdata spreadsheet sheet is invalid") {
+    return t("expr.error.readDataSpreadsheetSheetInvalid");
+  }
+  if (lower === "readdata selection is only available for xls and xlsx files") {
+    return t("expr.error.readDataSelectionOnlySpreadsheet");
+  }
+  if (lower === "readdata expects a string literal path and numeric spreadsheet selection") {
+    return t("expr.error.readDataSelectionLiteral");
   }
   const readDataNumericCellMatch = raw.match(/^readData CSV cell is not numeric at \[(\d+), (\d+)\]$/i);
   if (readDataNumericCellMatch) {
@@ -2631,9 +2694,7 @@ function validateExpressionDraft(value, fieldKey = null) {
     return { ok: true, empty: true };
   }
   const allowStateTransitionOnly = Boolean(meta && meta.key === "value" && node && isStateNode(node));
-  const readDataUsage = validateReadDataExpressionUsage(text, {
-    allowReadData: Boolean(node && node.shape === "diamond"),
-  });
+  const readDataUsage = validateReadDataExpressionUsage(text);
   if (!readDataUsage.ok) {
     return { ok: false, empty: false, message: localizeExpressionErrorMessage(readDataUsage.message || "") };
   }
@@ -2680,9 +2741,7 @@ function validateNodeDefinition(node) {
     return { ok: true };
   }
   const validateExpr = (value, fieldKey, options = {}) => {
-    const readDataUsage = validateReadDataExpressionUsage(value, {
-      allowReadData: node?.shape === "diamond",
-    });
+    const readDataUsage = validateReadDataExpressionUsage(value);
     if (!readDataUsage.ok) {
       return { ok: false, reason: "runtime", message: readDataUsage.message || "" };
     }
@@ -2718,6 +2777,16 @@ function validateNodeDefinition(node) {
       return { ok: false, reason: "invalidSubmodelPath", message: String(node.submodelError ?? "") };
     }
     return { ok: true };
+  }
+  if (node.decisionModel) {
+    const cfg = node.decisionModel;
+    if (!String(cfg.instructions || "").trim()) return { ok: false, reason: "invalidBehavior", message: "Decision Model instructions are required" };
+    if (cfg.resultType === "score" && (!Number.isSafeInteger(Number(cfg.minimum)) || !Number.isSafeInteger(Number(cfg.maximum)) || !(Number(cfg.minimum) < Number(cfg.maximum)) || Number(cfg.maximum) - Number(cfg.minimum) + 1 > 10)) return { ok: false, reason: "invalidBehavior", message: "Decision model score range must contain 2 to 10 increasing integers" };
+    if (cfg.resultType === "choice" && (!Array.isArray(cfg.choices) || cfg.choices.length === 0)) return { ok: false, reason: "invalidBehavior", message: "Decision model choices are required" };
+    const incoming = new Set(graph.edges.filter((edge) => edge.to === node.id).map((edge) => getNodeById(edge.from)?.name));
+    const refs = globalThis.DSGraphDecisionModels?.placeholders(`${cfg.instructions || ""}\n${cfg.input || ""}`) || [];
+    const missing = refs.find((name) => !incoming.has(name));
+    return missing ? { ok: false, reason: "invalidBehavior", message: `Decision Model value {${missing}} must come from an incoming edge` } : { ok: true };
   }
 
   if (isStateNode(node)) {
@@ -3380,7 +3449,11 @@ function syncExpressionEditorNodeOptions(node, visible) {
 function syncExpressionEditorNodeOptionAvailability(node, shape) {
   const isSubmodel = shape === "submodel";
   const canBeInput = shape === "ellipse" && Boolean(node) && !nodeHasIncomingEdges(node.id);
-  const canBeGlobal = shape === "diamond";
+  const canBeGlobal = canMarkNodeAsGlobal({
+    ...(node || {}),
+    shape,
+    valueExpression: expressionEditorTextarea?.value ?? node?.valueExpression,
+  });
   expressionNodeInputLabel?.classList.toggle("hidden", !canBeInput);
   expressionNodeOutputLabel?.classList.toggle("hidden", isSubmodel);
   expressionNodeGlobalLabel?.classList.toggle("hidden", !canBeGlobal);
@@ -4017,6 +4090,144 @@ function openSensitivityAnalysis() {
 
 function closeSensitivityAnalysis() {
   sensitivityAnalysisModal?.classList.add("hidden");
+}
+
+function setParameterFittingStatus(message = "", isError = false) {
+  if (!parameterFittingStatus) return;
+  parameterFittingStatus.textContent = String(message || "");
+  parameterFittingStatus.classList.toggle("error", Boolean(isError));
+}
+
+function populateParameterFittingChoices() {
+  if (!parameterFittingCore || !fittingObservedSelect || !fittingTargetSelect) return;
+  const names = parameterFittingCore.fittingVariables(graph).map((node) => node.name);
+  const populate = (select) => {
+    const previous = select.value;
+    select.innerHTML = "";
+    const empty = document.createElement("option"); empty.value = ""; empty.textContent = t("sensitivity.choose"); select.appendChild(empty);
+    names.forEach((name) => { const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option); });
+    if (names.includes(previous)) select.value = previous;
+  };
+  populate(fittingObservedSelect); populate(fittingTargetSelect);
+}
+
+function renderParameterFittingParameters(savedParameters = []) {
+  if (!fittingParameters || !parameterFittingCore) return;
+  const saved = new Map(savedParameters.map((item) => [item.name, item]));
+  fittingParameters.innerHTML = "";
+  const heading = document.createElement("strong"); heading.textContent = t("fitting.parameters"); setTooltipText(heading, t("tooltip.fitting.parameters")); fittingParameters.appendChild(heading);
+  parameterFittingCore.fittingParameters(graph).forEach((node) => {
+    const value = Number(node.computedValue ?? node.valueExpression) || 0;
+    const previous = saved.get(node.name);
+    const row = document.createElement("div"); row.className = "parameter-fitting-row";
+    const toggle = document.createElement("input"); toggle.type = "checkbox"; toggle.value = node.name; toggle.checked = Boolean(previous?.selected);
+    const label = document.createElement("label"); label.append(toggle, document.createTextNode(` ${node.name}`));
+    setTooltipText(label, t("tooltip.fitting.parameter"));
+    const min = document.createElement("input"); min.type = "number"; min.step = "any"; min.setAttribute("aria-label", `${node.name}: ${t("sensitivity.min")}`); setTooltipText(min, t("tooltip.fitting.minimum")); min.value = String(previous?.min ?? value - Math.max(1, Math.abs(value) * 0.25)); min.dataset.role = "min"; min.disabled = !toggle.checked;
+    const max = document.createElement("input"); max.type = "number"; max.step = "any"; max.setAttribute("aria-label", `${node.name}: ${t("sensitivity.max")}`); setTooltipText(max, t("tooltip.fitting.maximum")); max.value = String(previous?.max ?? value + Math.max(1, Math.abs(value) * 0.25)); max.dataset.role = "max"; max.disabled = !toggle.checked;
+    toggle.addEventListener("change", () => {
+      if (fittingParameters.querySelectorAll("input[type=checkbox]:checked").length > 10) { toggle.checked = false; setParameterFittingStatus(t("fitting.error.limit"), true); }
+      min.disabled = max.disabled = !toggle.checked;
+    });
+    row.append(label, min, max); fittingParameters.appendChild(row);
+  });
+}
+
+function captureParameterFittingDraft() {
+  if (!fittingParameters) return null;
+  return {
+    observedName: fittingObservedSelect?.value || "",
+    targetName: fittingTargetSelect?.value || "",
+    population: fittingPopulationInput?.value || "20",
+    generations: fittingGenerationsInput?.value || "30",
+    elitism: fittingElitismInput?.value || "2",
+    crossoverRate: fittingCrossoverInput?.value || "0.8",
+    mutationRate: fittingMutationInput?.value || "0.18",
+    progress: fittingProgress?.value || 0,
+    progressLabel: fittingProgressLabel?.textContent || "",
+    status: parameterFittingStatus?.textContent || "",
+    parameters: [...fittingParameters.querySelectorAll(".parameter-fitting-row")].map((row) => ({
+      name: row.querySelector('input[type="checkbox"]')?.value || "",
+      selected: Boolean(row.querySelector('input[type="checkbox"]')?.checked),
+      min: row.querySelector('[data-role="min"]')?.value || "",
+      max: row.querySelector('[data-role="max"]')?.value || "",
+    })),
+  };
+}
+
+function openParameterFitting() {
+  if (!parameterFittingModal) return;
+  applyWidgetDrivenNodeValues();
+  const draft = ui.parameterFittingDraft;
+  populateParameterFittingChoices(); renderParameterFittingParameters(draft?.parameters);
+  if (draft) {
+    fittingObservedSelect.value = draft.observedName;
+    fittingTargetSelect.value = draft.targetName;
+    fittingPopulationInput.value = draft.population;
+    fittingGenerationsInput.value = draft.generations;
+    fittingElitismInput.value = draft.elitism;
+    fittingCrossoverInput.value = draft.crossoverRate;
+    fittingMutationInput.value = draft.mutationRate;
+    fittingProgress.value = Number(draft.progress || 0);
+    fittingProgressLabel.textContent = draft.progressLabel || "";
+    setParameterFittingStatus(draft.status || "");
+  } else {
+    ui.parameterFitting = null; fittingProgress.value = 0; fittingProgressLabel.textContent = ""; parameterFittingResults.innerHTML = ""; setParameterFittingStatus();
+  }
+  fittingReportBtn.disabled = !ui.parameterFitting;
+  fittingCancelBtn.disabled = true;
+  if (ui.parameterFitting) renderParameterFittingResults(ui.parameterFitting.result);
+  parameterFittingModal.classList.remove("hidden"); window.setTimeout(() => fittingObservedSelect?.focus(), 0);
+}
+function closeParameterFitting() { ui.parameterFittingDraft = captureParameterFittingDraft(); parameterFittingModal?.classList.add("hidden"); }
+function parameterFittingOptions() {
+  const parameters = [...fittingParameters.querySelectorAll("input[type=checkbox]:checked")].map((toggle) => {
+    const row = toggle.closest(".parameter-fitting-row");
+    return { name: toggle.value, min: row.querySelector('[data-role="min"]').value, max: row.querySelector('[data-role="max"]').value };
+  });
+  return { observedName: fittingObservedSelect?.value, targetName: fittingTargetSelect?.value, population: fittingPopulationInput?.value, generations: fittingGenerationsInput?.value, elitism: fittingElitismInput?.value, crossoverRate: fittingCrossoverInput?.value, mutationRate: fittingMutationInput?.value, parameters };
+}
+function renderParameterFittingResults(result) {
+  parameterFittingResults.innerHTML = "";
+  const summary = document.createElement("p"); summary.textContent = t("fitting.best", { error: formatNumberValue(result.best.error) }); parameterFittingResults.appendChild(summary);
+  const table = document.createElement("table"); const body = document.createElement("tbody");
+  Object.entries(result.best.genome).forEach(([name, value]) => { const row = document.createElement("tr"); const key = document.createElement("th"); key.textContent = name; const cell = document.createElement("td"); cell.textContent = formatNumberValue(value); row.append(key, cell); body.appendChild(row); });
+  table.appendChild(body); parameterFittingResults.appendChild(table);
+}
+async function runParameterFitting() {
+  if (!parameterFittingCore || isEditingUiLocked()) { setParameterFittingStatus(t("sensitivity.error.running"), true); return; }
+  const options = parameterFittingOptions();
+  if (!options.observedName || !options.targetName || !options.parameters.length) { setParameterFittingStatus(t("fitting.error.selection"), true); return; }
+  fittingRunBtn.disabled = true; fittingCancelBtn.disabled = false; ui.parameterFittingCancelRequested = false; fittingProgress.value = 0; setParameterFittingStatus(t("fitting.running"));
+  try {
+    if (!await prepareSubmodelsForExecution()) { setParameterFittingStatus(t("sensitivity.error.preparation"), true); return; }
+    const session = parameterFittingCore.createFittingSession(graph, options);
+    if (!session.ok) { setParameterFittingStatus(t(`fitting.error.${session.error}`), true); return; }
+    const startedAt = performance.now();
+    let step = null;
+    while (!(step = session.step()).done) {
+      const elapsed = performance.now() - startedAt;
+      const remaining = Math.max(0, Math.round((elapsed / step.generation) * (step.generations - step.generation) / 1000));
+      fittingProgress.value = step.generation / step.generations;
+      fittingProgressLabel.textContent = t("fitting.progress", { current: step.generation, total: step.generations, seconds: remaining });
+      if (ui.parameterFittingCancelRequested) { setParameterFittingStatus(t("fitting.cancelled")); return; }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    fittingProgress.value = 1; fittingProgressLabel.textContent = t("fitting.progress", { current: step.generations, total: step.generations, seconds: 0 });
+    const result = session.result;
+    const beforeState = exportGraphData();
+    Object.entries(result.best.genome).forEach(([name, value]) => {
+      const node = graph.nodes.find((candidate) => candidate?.name === name);
+      if (node) { node.valueExpression = String(value); node.computedValue = value; node.computedError = ""; node.externalValueEnabled = false; }
+    });
+    pushUndoState(beforeState); history.redo = []; dirtySinceLastSave = true; updateFileStatusLabel(true); updateHistoryButtons(); invalidateExpressionPreviewInitializationCache(); render();
+    ui.parameterFitting = { result, options }; ui.parameterFittingDraft = captureParameterFittingDraft(); renderParameterFittingResults(result); fittingReportBtn.disabled = false;
+    setParameterFittingStatus(t("fitting.complete", { generations: result.generations }));
+  } catch (_error) { setParameterFittingStatus(t("error.evalReason.runtime"), true); } finally { fittingRunBtn.disabled = false; fittingCancelBtn.disabled = true; }
+}
+function exportParameterFittingReport() {
+  if (!ui.parameterFitting) return;
+  downloadTextFile("parameter-fitting-report.txt", parameterFittingCore.report(ui.parameterFitting.result, ui.parameterFitting.options), "text/plain;charset=utf-8");
 }
 
 async function runSensitivityAnalysis() {
@@ -6101,6 +6312,8 @@ function openExpressionEditor(fieldKey) {
     librarySelectedName: "",
     preferredFocus: fieldKey === "initial" ? "initial" : "main",
     activeEditor: fieldKey === "initial" ? "initial" : "main",
+    initialOutput: Boolean(node.output),
+    initialGlobal: Boolean(node.global),
   };
   if (!isStateNode(node)) {
     expressionStateInitialBlock?.classList.add("hidden");
@@ -6127,6 +6340,10 @@ function openExpressionEditor(fieldKey) {
 
 function openNodePrimaryEditor(node) {
   if (!node || isEditingUiLocked()) {
+    return;
+  }
+  if (node.decisionModel) {
+    openDecisionModelEditor(node);
     return;
   }
   if (isSubmodelNode(node)) {
@@ -6223,8 +6440,19 @@ function commitExpressionEditorValue(closeAfter = true) {
   }
   const nextName = nameAttempt.name;
   const nextInput = nextShape === "ellipse" && !nodeHasIncomingEdges(node.id) && Boolean(expressionNodeInputInput?.checked);
-  const nextOutput = nextShape === "submodel" ? false : Boolean(expressionNodeOutputInput?.checked);
-  const nextGlobal = nextShape === "diamond" && Boolean(expressionNodeGlobalInput?.checked);
+  // Do not turn an unrelated formula edit into a change to output/global.
+  // The popup controls remain authoritative when the user toggles them.
+  const requestedOutput = Boolean(expressionNodeOutputInput?.checked);
+  const outputChangedInEditor = requestedOutput !== Boolean(ui.expressionEditor.initialOutput);
+  const nextOutput = nextShape === "submodel"
+    ? false
+    : (outputChangedInEditor ? requestedOutput : Boolean(node.output));
+  const supportsGlobal = canMarkNodeAsGlobal({ ...node, shape: nextShape, valueExpression: nextValue });
+  const requestedGlobal = Boolean(expressionNodeGlobalInput?.checked);
+  const globalChangedInEditor = requestedGlobal !== Boolean(ui.expressionEditor.initialGlobal);
+  const nextGlobal = supportsGlobal
+    ? (globalChangedInEditor ? requestedGlobal : Boolean(node.global))
+    : false;
   const expressionChanged = (
     nextValue !== meta.value
     || (nextInitialValue != null && nextInitialValue !== String(node.initialStateExpression ?? ""))
@@ -7674,11 +7902,14 @@ function canMarkNodeAsInput(node) {
 }
 
 function canMarkNodeAsGlobal(node) {
-  return Boolean(node && node.shape === "diamond");
+  return Boolean(node && (
+    node.shape === "diamond"
+    || (node.shape === "ellipse" && expressionUsesReadData(node.valueExpression))
+  ));
 }
 
 function isGlobalParameterNode(node) {
-  return Boolean(node && node.shape === "diamond" && node.global);
+  return Boolean(node && node.global && (node.shape === "diamond" || node.shape === "ellipse"));
 }
 
 function nodeHasRuntimeError(node) {
@@ -7776,7 +8007,7 @@ function normalizeExternalDataEntries(entries) {
     ? entries.map((entry) => ({
       id: String(entry?.id || createLinkedDataId()),
       path: normalizeReadDataPath(entry?.path),
-      type: "csv",
+      type: globalThis.DSGraphReadData?.fileType(entry?.path) || "csv",
     })).filter((entry) => entry.path)
     : [];
 }
@@ -7916,90 +8147,45 @@ function openScenarioManager() {
   renderList(); card.append(head, body, actions); backdrop.appendChild(card); document.body.appendChild(backdrop); saveCurrent.focus();
 }
 
-function validateReadDataExpressionUsage(expression, options = {}) {
+function validateReadDataExpressionUsage(expression) {
   const text = String(expression ?? "");
   if (!expressionUsesReadData(text)) {
     return { ok: true };
   }
-  if (!options.allowReadData) {
-    return { ok: false, message: "readData is only available in parameters" };
-  }
   const callCount = (text.match(/\breadData\s*\(/g) || []).length;
-  const paths = extractReadDataPaths(text);
-  if (paths.length !== callCount) {
-    return { ok: false, message: "readData expects a string literal path" };
+  const calls = [];
+  READ_DATA_LITERAL_CALL_PATTERN.lastIndex = 0;
+  let match = READ_DATA_LITERAL_CALL_PATTERN.exec(text);
+  while (match) {
+    calls.push(decodeExpressionStringLiteral(match[1], match[2]));
+    match = READ_DATA_LITERAL_CALL_PATTERN.exec(text);
   }
-  const invalidPath = paths.find((path) => !normalizeReadDataPath(path));
+  if (calls.length !== callCount) {
+    return { ok: false, message: "readData expects a string literal path and numeric spreadsheet selection" };
+  }
+  const invalidPath = calls.find((path) => !normalizeReadDataPath(path));
   if (invalidPath !== undefined) {
     return { ok: false, message: "readData path is invalid" };
   }
   return { ok: true };
 }
 
-function splitCsvLine(line) {
-  const fields = [];
-  let current = "";
-  let inQuotes = false;
-  for (let idx = 0; idx < line.length; idx += 1) {
-    const ch = line[idx];
-    if (ch === '"') {
-      if (inQuotes && line[idx + 1] === '"') {
-        current += '"';
-        idx += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-      continue;
-    }
-    if (ch === "," && !inQuotes) {
-      fields.push(current);
-      current = "";
-      continue;
-    }
-    current += ch;
-  }
-  if (inQuotes) {
-    throw new Error("readData CSV contains an unterminated quoted field");
-  }
-  fields.push(current);
-  return fields;
+function readDataFileType(path) {
+  return globalThis.DSGraphReadData?.fileType(path) || "";
 }
 
-function parseCsvMatrix(text, sourcePath = "") {
-  const normalizedText = String(text ?? "").replace(/^\uFEFF/, "");
-  const lines = normalizedText
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\r$/, ""))
-    .filter((line) => line.trim().length > 0);
-  if (!lines.length) {
-    throw new Error("readData CSV is empty");
+async function parseReadDataFile(file, path, options = {}) {
+  if (!globalThis.DSGraphReadData?.parseReadDataFile) {
+    throw new Error("readData spreadsheet support is unavailable");
   }
-  const matrix = lines.map((line, rowIndex) => splitCsvLine(line).map((cell, colIndex) => {
-    const trimmed = String(cell ?? "").trim();
-    if (!trimmed) {
-      return "";
-    }
-    const value = Number(trimmed);
-    if (Number.isFinite(value)) {
-      return value;
-    }
-    return trimmed;
-  }));
-  const width = matrix[0].length;
-  if (!width) {
-    throw new Error("readData CSV is empty");
-  }
-  if (matrix.some((row) => row.length !== width)) {
-    throw new Error("readData CSV must be rectangular");
-  }
-  return matrix;
+  return globalThis.DSGraphReadData.parseReadDataFile(file, path, options);
 }
 
-function pickLinkedCsvFilesWithInput() {
+function pickLinkedReadDataFilesWithInput() {
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".csv,text/csv";
+    input.accept = ".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     input.multiple = true;
     input.style.position = "fixed";
     input.style.left = "-9999px";
@@ -8030,12 +8216,16 @@ async function persistLinkedDataHandle(id, handle, file) {
   }
 }
 
-async function linkExternalCsvFiles() {
+async function linkExternalReadDataFiles() {
   let handles;
   try {
     handles = supportsOpenFilePicker()
-      ? await showOpenFilePickerCompat({ multiple: true, types: [{ description: "CSV", accept: { "text/csv": [".csv"] } }] })
-      : await pickLinkedCsvFilesWithInput();
+      ? await showOpenFilePickerCompat({ multiple: true, types: [{ description: "Data files", accept: {
+        "text/csv": [".csv"],
+        "application/vnd.ms-excel": [".xls"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+      } }] })
+      : await pickLinkedReadDataFilesWithInput();
   } catch (err) {
     if (err?.name !== "AbortError") setStatusKey("status.readError");
     return false;
@@ -8044,9 +8234,10 @@ async function linkExternalCsvFiles() {
   for (const handle of handles || []) {
     const file = await handle.getFile();
     const path = normalizeReadDataPath(file.name);
-    if (!path || !/\.csv$/iu.test(path)) continue;
+    const type = readDataFileType(path);
+    if (!path || !type) continue;
     try {
-      parseCsvMatrix(await file.text(), path);
+      await parseReadDataFile(file, path);
     } catch (err) {
       setStatus(localizeExpressionErrorMessage(err?.message || ""), true);
       continue;
@@ -8056,7 +8247,7 @@ async function linkExternalCsvFiles() {
     await persistLinkedDataHandle(id, handle, file);
     linkedReadDataFileHandles.set(path, handle);
     graph.externalData = graph.externalData.filter((entry) => entry.path !== path);
-    graph.externalData.push({ id, path, type: "csv" });
+    graph.externalData.push({ id, path, type });
     changed = true;
   }
   if (changed) {
@@ -8419,9 +8610,6 @@ function normalizeInputNodeFlags() {
   graph.nodes.forEach((node) => {
     if (!canMarkNodeAsInput(node)) {
       node.input = false;
-    }
-    if (!canMarkNodeAsGlobal(node)) {
-      node.global = false;
     }
   });
 }
@@ -9436,7 +9624,7 @@ function exportGraphData() {
     externalData: graph.externalData.map((entry) => ({
       id: String(entry.id || ""),
       path: String(entry.path),
-      type: "csv",
+      type: readDataFileType(entry.path) || "csv",
     })),
     scenarios: normalizeScenarios(graph.scenarios),
     localFunctions: sanitizeLocalFunctions(graph).map((definition) => ({
@@ -9518,6 +9706,7 @@ function exportGraphData() {
       }
       if (type === "algebraic") {
         out.valueExpression = String(n.valueExpression ?? "");
+        if (n.decisionModel) out.decisionModel = { ...n.decisionModel };
       } else if (type === "state") {
         out.stateTransition = String(n.valueExpression ?? "");
         out.initialState = String(n.initialStateExpression ?? "");
@@ -9681,6 +9870,14 @@ function currentSnapshot() {
 function captureCurrentModelContext(nodeName = "") {
   return {
     data: exportGraphData(),
+    // File-system handles are deliberately runtime-only, but must travel with
+    // their tab so another model cannot replace an equally named data file.
+    linkedReadDataHandles: graph.externalData
+      .map((entry) => {
+        const path = normalizeReadDataPath(entry.path);
+        return [path, linkedReadDataFileHandles.get(path)];
+      })
+      .filter(([path, handle]) => path && handle),
     currentFileHandle,
     currentFileName,
     currentModelDirectoryHandle,
@@ -9711,9 +9908,19 @@ function restoreModelContext(context) {
   if (!context) {
     return;
   }
+  // Changing tabs invalidates any still-running linked-data restoration for
+  // the model that was previously active.
+  modelLoadGeneration += 1;
   stopTimedExecution(false);
   runtimeController?.clearDevelopmentHistory?.();
   applyGraphData(context.data);
+  linkedReadDataFileHandles.clear();
+  (Array.isArray(context.linkedReadDataHandles) ? context.linkedReadDataHandles : []).forEach(([path, handle]) => {
+    const normalizedPath = normalizeReadDataPath(path);
+    if (normalizedPath && handle) {
+      linkedReadDataFileHandles.set(normalizedPath, handle);
+    }
+  });
   currentFileHandle = context.currentFileHandle || null;
   currentFileName = context.currentFileName || "";
   currentModelDirectoryHandle = context.currentModelDirectoryHandle || null;
@@ -9759,9 +9966,17 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
   ui.localFunctionsEditor = null;
   const execCfg = normalizeExecutionConfig(data.execution);
   const savedView = data?.view && typeof data.view === "object" ? data.view : null;
-  linkedReadDataFileHandles.clear();
+  // Undo/redo reconstructs the graph too: retain handles for data links that
+  // remain in the reconstructed model instead of making them appear unlinked.
+  const previousReadDataHandles = new Map(linkedReadDataFileHandles);
   graph.modelTitle = String(data?.modelTitle ?? "");
   graph.externalData = normalizeExternalDataEntries(data?.externalData);
+  linkedReadDataFileHandles.clear();
+  graph.externalData.forEach((entry) => {
+    const path = normalizeReadDataPath(entry.path);
+    const handle = previousReadDataHandles.get(path);
+    if (path && handle) linkedReadDataFileHandles.set(path, handle);
+  });
   graph.scenarios = normalizeScenarios(data?.scenarios);
   graph.properties = Array.isArray(data?.modelProperties)
     ? data.modelProperties.map((p) => ({ key: String(p?.key ?? ""), value: String(p?.value ?? "") }))
@@ -9795,7 +10010,7 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
       name: n.name,
       input: shape === "ellipse" ? Boolean(n.input) : false,
       output: Boolean(n.output),
-      global: shape === "diamond" ? Boolean(n.global) : false,
+      global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
       shape,
       x: n.x,
       y: n.y,
@@ -9825,6 +10040,7 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
       computedError: "",
       pendingStateValue: null,
       pendingStateError: "",
+      decisionModel: n.decisionModel && typeof n.decisionModel === "object" ? { ...n.decisionModel } : null,
       properties: n.properties.map((p) => ({ key: p.key, value: p.value })),
     };
     normalizeNodeDescriptionProperty(node);
@@ -10281,6 +10497,7 @@ function updateEditingLockUi() {
     addEllipseNodeItem,
     addDiamondNodeItem,
     addSubmodelNodeItem,
+    addDecisionNodeItem,
     addTextItem,
     addButtonWidgetItem,
     addDpadWidgetItem,
@@ -10567,6 +10784,7 @@ function diamondPoints(node) {
     `${node.x - w},${node.y}`,
   ].join(" ");
 }
+function decisionPoints(node) { const w=node.width/2,h=node.height/2,c=w*.38; return [`${node.x-c},${node.y-h}`,`${node.x+c},${node.y-h}`,`${node.x+w},${node.y}`,`${node.x+c},${node.y+h}`,`${node.x-c},${node.y+h}`,`${node.x-w},${node.y}`].join(" "); }
 
 function nodeBoundaryPoint(node, targetX, targetY) {
   const dx = targetX - node.x;
@@ -10837,6 +11055,62 @@ function addNode(shape, atPoint = null) {
   sanitizeNodeVisualOptions(node);
   graph.nodes.push(node);
   selectSingleNode(node.id);
+}
+
+function addDecisionModelNode() {
+  addNode("ellipse");
+  const node = getNodeById([...ui.selectedNodes][0]);
+  if (!node) return;
+  node.decisionModel = { instructions: "", input: "", resultType: "predicate", choices: ["0", "1"], minimum: 0, maximum: 1 };
+  node.output = true;
+  node.valueExpression = "";
+}
+
+function openDecisionModelEditor(node) {
+  const cfg = node?.decisionModel;
+  if (!cfg || !decisionEditorModal) return;
+  selectSingleNode(node.id);
+  decisionEditorInstructions.value = String(cfg.instructions ?? "");
+  decisionEditorType.value = ["predicate", "choice", "score"].includes(cfg.resultType) ? cfg.resultType : "predicate";
+  decisionEditorInput.value = String(cfg.input ?? "");
+  decisionEditorRange.value = `${cfg.minimum ?? 0},${cfg.maximum ?? 1}`;
+  decisionEditorChoices.value = (cfg.choices || []).join(",");
+  syncDecisionEditorFields();
+  decisionEditorModal.classList.remove("hidden");
+  requestAnimationFrame(() => decisionEditorInstructions.focus());
+}
+
+function closeDecisionModelEditor() {
+  decisionEditorModal?.classList.add("hidden");
+}
+
+function syncDecisionEditorFields() {
+  const type = decisionEditorType?.value || "predicate";
+  const rangeField = decisionEditorRange?.closest("label");
+  const choicesField = decisionEditorChoices?.closest("label");
+  rangeField?.classList.toggle("hidden", type !== "score");
+  choicesField?.classList.toggle("hidden", type !== "choice");
+}
+
+function saveDecisionModelEditor() {
+  const node = getNodeById([...ui.selectedNodes][0]);
+  if (!node?.decisionModel) return;
+  const cfg = node.decisionModel;
+  const [minimum, maximum] = String(decisionEditorRange.value ?? "").split(",").map((entry) => Number(entry.trim()));
+  cfg.instructions = String(decisionEditorInstructions.value ?? "");
+  cfg.input = String(decisionEditorInput.value ?? "");
+  cfg.resultType = decisionEditorType.value;
+  cfg.minimum = minimum;
+  cfg.maximum = maximum;
+  cfg.choices = String(decisionEditorChoices.value ?? "").split(",").map((entry) => entry.trim()).filter(Boolean);
+  const validation = validateNodeDefinition(node);
+  if (!validation.ok) {
+    setStatus(validation.message || "Decision model configuration is invalid", true);
+    return;
+  }
+  dirtySinceLastSave = true;
+  closeDecisionModelEditor();
+  render();
 }
 
 function addEdge(fromId, toId) {
@@ -11487,11 +11761,22 @@ function refreshSidebar() {
       nodeNameInput.value = node.name;
     }
     if (!sameSidebarNode || document.activeElement !== nodeShapeInput) {
-      nodeShapeInput.value = node.shape;
+      nodeShapeInput.value = node.decisionModel ? "decision" : node.shape;
     }
     const showInputToggle = canMarkNodeAsInput(node);
     const showGlobalToggle = canMarkNodeAsGlobal(node);
     const submodelNode = isSubmodelNode(node);
+    const decisionNode = Boolean(node.decisionModel);
+    if (decisionModelConfig) {
+      const cfg = node.decisionModel || {};
+      decisionModelConfig.classList.toggle("hidden", !decisionNode);
+      if (decisionNode) {
+        decisionInstructionsInput.value = cfg.instructions || ""; decisionInputInput.value = cfg.input || ""; decisionTypeInput.value = cfg.resultType || "predicate";
+        decisionRangeInput.value = `${cfg.minimum ?? 0},${cfg.maximum ?? 1}`; decisionChoicesInput.value = (cfg.choices || []).join(",");
+        decisionRangeLabel.classList.toggle("hidden", decisionTypeInput.value !== "score"); decisionRangeInput.classList.toggle("hidden", decisionTypeInput.value !== "score");
+        decisionChoicesLabel.classList.toggle("hidden", decisionTypeInput.value !== "choice"); decisionChoicesInput.classList.toggle("hidden", decisionTypeInput.value !== "choice");
+      }
+    }
     nodeInputInput.checked = Boolean(node.input);
     nodeOutputInput.checked = Boolean(node.output);
     nodeOutputInput.indeterminate = false;
@@ -11573,8 +11858,8 @@ function refreshSidebar() {
     if (!submodelNode && (!sameSidebarNode || document.activeElement !== nodeValueExprInput)) {
       nodeValueExprInput.value = node.valueExpression || "";
     }
-    nodeValueExprLabel.classList.toggle("hidden", submodelNode);
-    nodeValueExprRow?.classList.toggle("hidden", submodelNode);
+    nodeValueExprLabel.classList.toggle("hidden", submodelNode || decisionNode);
+    nodeValueExprRow?.classList.toggle("hidden", submodelNode || decisionNode);
     nodeValueExprStatus.classList.toggle("hidden", submodelNode);
     if (!submodelNode) {
       updateExpressionFieldState(nodeValueExprInput, nodeValueExprStatus, node.valueExpression || "", false, "value");
@@ -12502,7 +12787,9 @@ function render(options = {}) {
     let shapeEl;
     let shapeOutlineEl = null;
     let submodelInnerShape = null;
-    if (node.shape === "ellipse") {
+    if (node.decisionModel) {
+      shapeEl = document.createElementNS(SVG_NS, "polygon"); shapeEl.setAttribute("points", decisionPoints(node));
+    } else if (node.shape === "ellipse") {
       shapeEl = document.createElementNS(SVG_NS, "ellipse");
       shapeEl.setAttribute("cx", node.x);
       shapeEl.setAttribute("cy", node.y);
@@ -12655,6 +12942,12 @@ function render(options = {}) {
         ui.lastNodeActivate = null;
         return;
       }
+      // Mouse double-clicks use the native event below. Keep this tap handler
+      // for touch input, where browsers do not consistently dispatch dblclick.
+      if (evt.detail >= 2) {
+        ui.lastNodeActivate = null;
+        return;
+      }
       const now = performance.now();
       const last = ui.lastNodeActivate;
       if (
@@ -12674,6 +12967,20 @@ function render(options = {}) {
         return;
       }
       ui.lastNodeActivate = { nodeId: node.id, time: now };
+    });
+    g.addEventListener("dblclick", (evt) => {
+      if (evt.button !== 0 || isEditingUiLocked()) {
+        return;
+      }
+      evt.preventDefault();
+      evt.stopPropagation();
+      ui.lastNodeActivate = null;
+      if (ui.edgeCreate?.fromId === node.id) {
+        ui.edgeCreate = null;
+        ui.edgeCreateHoverId = null;
+        ui.edgeCreateLastPoint = null;
+      }
+      openNodePrimaryEditor(node);
     });
 
     const label = document.createElementNS(SVG_NS, "text");
@@ -12786,7 +13093,9 @@ function render(options = {}) {
       centerPortHit.style.cursor = "inherit";
     } else {
       centerPortHit.addEventListener("pointerdown", startEdgeCreate);
-      centerPortHit.addEventListener("mousedown", startEdgeCreateMouse);
+      if (!window.PointerEvent) {
+        centerPortHit.addEventListener("mousedown", startEdgeCreateMouse);
+      }
     }
 
     const handle = document.createElementNS(SVG_NS, "circle");
@@ -13013,7 +13322,7 @@ function importGraphData(data) {
         name: typeof n.name === "string" ? n.name : t("node.defaultName", { id: n.id }),
         input: shape === "ellipse" ? Boolean(n.input) : false,
         output: Boolean(n.output),
-        global: shape === "diamond" ? Boolean(n.global) : false,
+        global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
         type: serializeNodeType(shape),
         x: Number.isFinite(n.x) ? n.x : 200,
         y: Number.isFinite(n.y) ? n.y : 200,
@@ -13044,6 +13353,7 @@ function importGraphData(data) {
         computedError: "",
         pendingStateValue: null,
         pendingStateError: "",
+      decisionModel: n.decisionModel && typeof n.decisionModel === "object" ? { ...n.decisionModel } : null,
         properties: Array.isArray(n.properties)
           ? n.properties.map((p) => ({ key: String(p?.key ?? ""), value: String(p?.value ?? "") }))
           : [],
@@ -13473,6 +13783,10 @@ function loadGraphFromJsonText(jsonText, sourceName = "", fileHandle = null, dir
       submodelSourceCache.clear();
     }
     const data = runtimeLoader.parseJsonText(jsonText);
+    // A newly loaded model owns a new set of linked files.  Do not retain a
+    // same-named handle from the previously active model.
+    const loadGeneration = ++modelLoadGeneration;
+    linkedReadDataFileHandles.clear();
     runAction(() => {
       importGraphData(data);
     });
@@ -13498,8 +13812,12 @@ function loadGraphFromJsonText(jsonText, sourceName = "", fileHandle = null, dir
       setStatusKey("status.loaded");
     }
     void (async () => {
-      const missing = await resolveLinkedReadDataFilesAfterLoad(loadedModel, effectiveDirectoryHandle);
-      if (graph !== loadedModel) {
+      const missing = await resolveLinkedReadDataFilesAfterLoad(
+        loadedModel,
+        effectiveDirectoryHandle,
+        () => loadGeneration === modelLoadGeneration,
+      );
+      if (loadGeneration !== modelLoadGeneration || graph !== loadedModel) {
         return;
       }
       if (missing.length) {
@@ -13575,7 +13893,7 @@ async function getModelDirectoryHandleForReadData(model) {
   throw new Error("readData requires access to the model folder");
 }
 
-async function getLinkedReadDataFile(model, relativePath) {
+async function getLinkedReadDataFile(model, relativePath, { cacheHandle = true } = {}) {
   const path = normalizeReadDataPath(relativePath);
   const entry = path && Array.isArray(model?.externalData)
     ? model.externalData.find((item) => item.path === path)
@@ -13587,7 +13905,7 @@ async function getLinkedReadDataFile(model, relativePath) {
   if (!handle && entry.id && linkedDataHandleStore) {
     try {
       handle = await linkedDataHandleStore.get(entry.id) || null;
-      if (handle) {
+      if (handle && (typeof cacheHandle === "function" ? cacheHandle() : cacheHandle)) {
         linkedReadDataFileHandles.set(path, typeof handle.getFile === "function" ? handle : createPseudoFileHandle(handle));
       }
     } catch (_err) {
@@ -13600,7 +13918,7 @@ async function getLinkedReadDataFile(model, relativePath) {
   return typeof handle.getFile === "function" ? handle.getFile() : handle;
 }
 
-async function resolveLinkedReadDataFilesAfterLoad(model, directoryHandle) {
+async function resolveLinkedReadDataFilesAfterLoad(model, directoryHandle, isCurrent = () => true) {
   const paths = Array.isArray(model?.externalData)
     ? model.externalData.map((entry) => normalizeReadDataPath(entry?.path)).filter(Boolean)
     : [];
@@ -13609,15 +13927,22 @@ async function resolveLinkedReadDataFilesAfterLoad(model, directoryHandle) {
   }
   const missing = [];
   for (const path of paths) {
+    if (!isCurrent()) {
+      return [];
+    }
     try {
-      const cachedFile = await getLinkedReadDataFile(model, path);
+      // An older asynchronous load must not update the shared handle map.
+      const cachedFile = await getLinkedReadDataFile(model, path, { cacheHandle: isCurrent });
+      if (!isCurrent()) {
+        return [];
+      }
       if (cachedFile) {
         continue;
       }
       if (!directoryHandle?.getFileHandle) throw new Error("Model directory is unavailable");
       const handle = await directoryHandle.getFileHandle(path);
       await handle.getFile();
-      if (model === graph) {
+      if (model === graph && isCurrent()) {
         linkedReadDataFileHandles.set(path, handle);
       }
     } catch (_err) {
@@ -13994,6 +14319,7 @@ async function openGraphJson() {
 }
 
 function resetGraphToEmptyModel() {
+  modelLoadGeneration += 1;
   graph.modelTitle = "";
   graph.properties = [];
   graph.localFunctions = [];
@@ -14142,8 +14468,18 @@ const sensitivityAnalysisCore = globalThis.STGraphXSensitivityAnalysisCore?.crea
   evaluateModelAtTimeRecursive: (model, timeValue, env) => runtimeCore.evaluateModelAtTimeRecursive(model, timeValue, env),
 });
 
+const parameterFittingCore = globalThis.DSGraphParameterFittingCore?.createParameterFittingCore({
+  cloneRuntimeModel: (model) => runtimeCore.cloneRuntimeModel(model),
+  initializeStateNodesForModel: (model, timeValue, execution) => runtimeCore.initializeStateNodesForModel(model, timeValue, execution),
+  promotePendingStateNodesForModel: (model) => runtimeCore.promotePendingStateNodesForModel(model),
+  evaluateModelAtTimeRecursive: (model, timeValue, env) => runtimeCore.evaluateModelAtTimeRecursive(model, timeValue, env),
+});
+
 if (!sensitivityAnalysisCore) {
   throw new Error("STGraphX sensitivity analysis core is unavailable");
+}
+if (!parameterFittingCore) {
+  throw new Error("DSGraph parameter fitting core is unavailable");
 }
 
 const runtimeLoader = globalThis.STGraphXRuntimeLoader?.createRuntimeLoader({
@@ -14152,7 +14488,7 @@ const runtimeLoader = globalThis.STGraphXRuntimeLoader?.createRuntimeLoader({
   expressionUsesReadData,
   validateReadDataExpressionUsage,
   extractReadDataPaths,
-  parseCsvMatrix,
+  parseReadDataFile,
   normalizeSubmodelPath,
   isSubmodelNode,
   getSubmodelTemplate: (modelPath) => {
@@ -14228,6 +14564,21 @@ const runtimeController = globalThis.STGraphXRuntimeController?.createRuntimeCon
     rootExecution: graph.execution,
     stack: [],
   }),
+  prepareDecisionModels: async () => {
+    const decisions = graph.nodes.filter((node) => node.decisionModel);
+    if (!decisions.length) return true;
+    try {
+      // Refresh widget-backed inputs before interpolating Decision model text.
+      // This intentionally preserves decision values (see widgets.js).
+      applyWidgetDrivenNodeValues();
+      const outputs = await Promise.all(decisions.map(async (node) => {
+        const values = Object.fromEntries(graph.edges.filter((edge) => edge.to === node.id).map((edge) => { const source = getNodeById(edge.from); return [source?.name, source?.computedValue]; }).filter(([name]) => name));
+        return { node, value: await globalThis.DSGraphDecisionModels.decide(node.decisionModel, values) };
+      }));
+      outputs.forEach(({ node, value }) => { node.externalValueEnabled = true; node.externalValue = value; node.computedValue = value; node.computedError = ""; });
+      return true;
+    } catch (err) { setStatus(String(err?.message || "Decision Model request failed"), true); return false; }
+  },
 });
 
 if (!runtimeController) {
@@ -15496,6 +15847,47 @@ addEllipseNodeItem.addEventListener("click", () => {
   });
   setStatusKey("status.nodeCreated");
 });
+if (addDecisionNodeItem) addDecisionNodeItem.addEventListener("click", () => runAction(() => addDecisionModelNode()));
+function saveDecisionModelConfig(refresh = true) {
+  const node = getNodeById([...ui.selectedNodes][0]);
+  if (!node?.decisionModel) return;
+  const cfg = node.decisionModel;
+  cfg.instructions = decisionInstructionsInput.value;
+  cfg.input = decisionInputInput.value;
+  cfg.resultType = decisionTypeInput.value;
+  const range = decisionRangeInput.value.split(",").map(Number);
+  cfg.minimum = range[0];
+  cfg.maximum = range[1];
+  cfg.choices = decisionChoicesInput.value.split(",").map((value) => value.trim()).filter(Boolean);
+  dirtySinceLastSave = true;
+  if (refresh) render();
+}
+[decisionInstructionsInput, decisionInputInput, decisionRangeInput, decisionChoicesInput].forEach((input) => {
+  input?.addEventListener("input", () => saveDecisionModelConfig(false));
+  input?.addEventListener("change", () => saveDecisionModelConfig(true));
+});
+decisionTypeInput?.addEventListener("change", () => saveDecisionModelConfig(true));
+saveOpenaiApiKeyBtn?.addEventListener("click", async () => {
+  const key = String(openaiApiKeyInput?.value ?? "").trim();
+  if (!key) {
+    setStatus("Enter an OpenAI API key before saving it.", true);
+    return;
+  }
+  saveOpenaiApiKeyBtn.disabled = true;
+  try {
+    const response = await fetch("/api/secrets/openai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    setStatus("OpenAI API key saved for this local session.", false);
+  } catch (_error) {
+    setStatus("Unable to save the OpenAI API key. Restart the local DSGraph server and try again.", true);
+  } finally {
+    saveOpenaiApiKeyBtn.disabled = false;
+  }
+});
 
 addDiamondNodeItem.addEventListener("click", () => {
   runAction(() => {
@@ -16110,11 +16502,12 @@ nodeNameInput.addEventListener("keydown", (evt) => {
 });
 
 function setNodeShape(node, shape) {
-  if (!node || !["rect", "ellipse", "diamond", "submodel"].includes(shape)) {
+  if (!node || !["rect", "ellipse", "diamond", "submodel", "decision"].includes(shape)) {
     return;
   }
   runAction(() => {
-    applyNodeShape(node, shape);
+    applyNodeShape(node, shape === "decision" ? "ellipse" : shape);
+    node.decisionModel = shape === "decision" ? (node.decisionModel || { instructions: "", input: "", resultType: "predicate", choices: ["0", "1"], minimum: 0, maximum: 1 }) : null;
   });
 }
 
@@ -16624,6 +17017,15 @@ if (expressionEditorTextarea) {
     }
   });
   expressionEditorTextarea.addEventListener("input", () => {
+    const node = ui.expressionEditor?.nodeId
+      ? getNodeById(ui.expressionEditor.nodeId)
+      : null;
+    if (node) {
+      syncExpressionEditorNodeOptionAvailability(
+        node,
+        expressionNodeShapeInput?.value || node.shape,
+      );
+    }
     refreshExpressionEditorValidation();
   });
   expressionEditorTextarea.addEventListener("scroll", () => {
@@ -16790,6 +17192,21 @@ if (expressionEditorCancelBtn) {
 if (expressionEditorApplyBtn) {
   expressionEditorApplyBtn.addEventListener("click", applyExpressionEditor);
 }
+if (decisionEditorCloseBtn) {
+  decisionEditorCloseBtn.addEventListener("click", closeDecisionModelEditor);
+}
+if (decisionEditorSaveBtn) {
+  decisionEditorSaveBtn.addEventListener("click", saveDecisionModelEditor);
+}
+if (decisionEditorType) {
+  decisionEditorType.addEventListener("change", syncDecisionEditorFields);
+}
+if (decisionEditorModal) {
+  decisionEditorModal.addEventListener("pointerdown", (event) => {
+    if (event.target === decisionEditorModal) closeDecisionModelEditor();
+  });
+  bindModalDragHandle(decisionEditorModal, ".modal-card");
+}
 if (expressionHelpCopyBtn) {
   expressionHelpCopyBtn.addEventListener("click", () => {
     copyExpressionAuxText(expressionHelp);
@@ -16926,6 +17343,12 @@ if (sensitivityAnalysisBtn) {
     openSensitivityAnalysis();
   });
 }
+if (parameterFittingBtn) {
+  parameterFittingBtn.addEventListener("click", () => {
+    closeTopMenus();
+    openParameterFitting();
+  });
+}
 if (scenarioManagerBtn) {
   scenarioManagerBtn.addEventListener("click", () => {
     closeTopMenus();
@@ -16952,7 +17375,7 @@ if (dataLinksDismissBtn) {
 }
 if (addLinkedDataBtn) {
   addLinkedDataBtn.addEventListener("click", () => {
-    void linkExternalCsvFiles().then(() => renderDataLinksDialog());
+    void linkExternalReadDataFiles().then(() => renderDataLinksDialog());
   });
 }
 if (qualitativeGraphCloseBtn) {
@@ -17061,6 +17484,14 @@ if (sensitivityExportBtn) {
 if (sensitivityImageExportBtn) {
   sensitivityImageExportBtn.addEventListener("click", exportSensitivityChart);
 }
+if (parameterFittingCloseBtn) parameterFittingCloseBtn.addEventListener("click", closeParameterFitting);
+if (parameterFittingDismissBtn) parameterFittingDismissBtn.addEventListener("click", closeParameterFitting);
+if (fittingRunBtn) fittingRunBtn.addEventListener("click", () => { void runParameterFitting(); });
+if (fittingReportBtn) fittingReportBtn.addEventListener("click", exportParameterFittingReport);
+if (fittingCancelBtn) fittingCancelBtn.addEventListener("click", () => { ui.parameterFittingCancelRequested = true; fittingCancelBtn.disabled = true; });
+if (parameterFittingModal) parameterFittingModal.addEventListener("pointerdown", (evt) => {
+  if (evt.target === parameterFittingModal) closeParameterFitting();
+});
 if (watchDebuggerCloseBtn) {
   watchDebuggerCloseBtn.addEventListener("click", closeWatchDebugger);
 }
@@ -17543,7 +17974,7 @@ document.addEventListener("keydown", (evt) => {
   }
 
   if (evt.altKey && !evt.ctrlKey && !evt.metaKey && !evt.shiftKey && !isTypingTarget(evt.target)) {
-    if (isEditingUiLocked() && ["1", "2", "3", "4"].includes(evt.key)) {
+    if (isEditingUiLocked() && ["1", "2", "3", "4", "5"].includes(evt.key)) {
       evt.preventDefault();
       return;
     }
@@ -17576,6 +18007,12 @@ document.addEventListener("keydown", (evt) => {
       runAction(() => {
         addNode("submodel");
       });
+      setStatusKey("status.nodeCreated");
+      return;
+    }
+    if (evt.key === "5") {
+      evt.preventDefault();
+      runAction(() => addDecisionModelNode());
       setStatusKey("status.nodeCreated");
       return;
     }

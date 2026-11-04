@@ -4,6 +4,8 @@ Luca Mari, versione 20 luglio 2026
 
 Copyright (c) 2026 Luca Mari
 
+Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
+
 ## Scopo
 
 Questo file riassume, in forma sintetica, le principali dipendenze terze parti usate da STGraphX e le rispettive licenze, sulla base del controllo locale di `package.json` e `package-lock.json`.
@@ -17,6 +19,7 @@ Non sostituisce i testi di licenza originali dei singoli pacchetti.
 | `electron` | `^35.0.0` | shell desktop | `MIT` |
 | `electron-builder` | `^24.13.3` | packaging desktop | `MIT` |
 | `terser` | `^5.49.0` | minificazione bundle player | `BSD-2-Clause` |
+| `xlsx` (SheetJS) | `^0.18.5` | lettura locale di file XLS e XLSX | `Apache-2.0` |
 
 ## Quadro sintetico delle dipendenze transitive
 
@@ -46,3 +49,10 @@ DSGraph includes the NetLogo Web Tortoise engine and compiler in
 `vendor/netlogo-web/`. These files are Copyright (C) 1999–2013 Uri Wilensky
 and are licensed under GNU GPL version 2 or (at your option) any later version.
 Their source is available from <https://github.com/NetLogo/Tortoise>.
+
+# SheetJS
+
+DSGraph bundles SheetJS `xlsx` in `vendor/xlsx/` to read XLS and XLSX files.
+It is Copyright (C) 2013-present SheetJS and distributed under the Apache
+License, Version 2.0. Its complete license text is included in
+`vendor/xlsx/LICENSE`.

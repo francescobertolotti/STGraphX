@@ -4,6 +4,8 @@ versione 8 ottobre 2026
 
 Copyright (c) 2026 Luca Mari
 
+Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
+
 ## Attribution
 
 DSGraph is a modified version of STGraphX, originally created by Luca Mari.
@@ -49,7 +51,7 @@ Il player:
   * interazione con i widget di input;
 * supporta:
   * sottomodelli;
-  * `readData(...)`;
+  * `readData(...)` con file CSV, XLS e XLSX (per Excel: primo foglio non vuoto);
   * localizzazione `it`, `en`.
 
 In più è disponibile anche un runtime headless JavaScript, utilizzabile:
@@ -93,6 +95,8 @@ Carica anche:
 ### Strada esplicita: file sorgente separati
 
 ```html
+<script src="vendor/xlsx/xlsx.full.min.js"></script>
+<script src="read-data.js"></script>
 <script src="i18n-inline.js"></script>
 <script src="graph-functions.js"></script>
 <script src="semantic.js"></script>

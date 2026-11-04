@@ -18,6 +18,53 @@ DSGraph is distributed under the Mozilla Public License, version 2.0.
 
 Luca Mari and the original STGraphX project are not necessarily responsible, maintainers, or endorsers of DSGraph.
 
+## Dati esterni con `readData`
+
+Nelle espressioni di tutte le variabili, `readData("percorso")` legge matrici da file `.csv`, `.xls` e
+`.xlsx`. Collega il file da `File > Manage data links`: il percorso e il
+collegamento restano nel modello, mentre il contenuto resta esterno. I CSV
+devono essere rettangolari. Per Excel viene letto il primo foglio non vuoto,
+le celle vuote interne valgono `0` e i numeri testuali con virgola decimale,
+come `0,012`, vengono interpretati correttamente. Il foglio è
+numerato da `1`: `readData("dati.xlsx", 2)` legge il secondo. Per una singola
+cella usa `readData("dati.xlsx", foglio, riga, colonna)`; per un rettangolo
+aggiungi riga e colonna finali. Esempio:
+`readData("dati.xlsx", 2, 1, 1, 10, 3)`. Gli argomenti di foglio, riga e
+colonna possono anche essere espressioni numeriche o variabili, ad esempio
+`readData("dati.xlsx", region, 2, 4, 492, 9)`. Se l'intervallo richiesto supera
+l'area compilata del foglio, le celle mancanti valgono `0`. Un intervallo con
+una sola riga o colonna restituisce un array; diventa una matrice solo se
+entrambe le dimensioni sono maggiori di `1`.
+
+Un nodo algebrico che usa `readData(...)` può anche essere marcato come
+**globale**: gli altri nodi possono allora richiamarlo per nome senza una
+freccia entrante. Un nodo dati globale non può avere frecce entranti; se la
+selezione del foglio o dell'intervallo è dinamica, le variabili che la
+definiscono devono quindi essere globali a loro volta.
+
+## Decision model
+
+Un nodo **Decision model** (esagono) richiede una chiave OpenAI dell'utente.
+Nell'editor locale apri `File > Manage data links and secrets`, inseriscila e
+salvala: la chiave viene mantenuta solo nella memoria del server locale, non
+nel file del modello. Per lo sviluppo si può anche usare `OPENAI_API_KEY` in
+un file `.env.local` ignorato da Git. Il server va avviato con
+`npm run start:web`.
+
+Inserisci il nodo da `Inserisci > Decision model` oppure con `Alt+5`, quindi
+aprine la configurazione con doppio clic. **Instructions** e **Input** possono
+contenere riferimenti come `{domanda}` soltanto a variabili collegate da una
+freccia entrante; il valore inserito nella richiesta deve essere numerico.
+Scegli `predicate` per un numero tra 0 e 1, `choice` per una delle scelte
+specificate, oppure `score` e un intervallo discreto di interi `min,max`
+esplicito con da 2 a 10 livelli. Se tutte le scelte sono numeriche, `choice`
+restituisce il numero scelto; se contiene almeno una scelta testuale, restituisce
+l'indice della scelta (la prima vale `0`).
+Il punteggio restituito usa la stessa scala numerica configurata.
+Le chiamate dei nodi Decision model sono eseguite in parallelo prima della
+valutazione del resto del passo temporale; il loro risultato numerico può
+quindi essere usato dagli altri nodi nello stesso passo.
+
 ## Definizione dei nodi prima dell'esecuzione
 
 In `Vista > Opzioni di visualizzazione`, la casella `Blocca l'esecuzione se non tutti i nodi sono definiti` è attiva per impostazione predefinita. Con la casella attiva, DSGraph evidenzia in rosso i nodi privi di una definizione valida e blocca l'esecuzione, mostrando nella barra superiore il primo nodo problematico e il motivo. Disattivandola, i nodi vuoti non sono evidenziati e il modello conserva il comportamento permissivo precedente.
@@ -29,6 +76,17 @@ In `Vista > Opzioni di visualizzazione > Esecuzione`, attiva `Modalità sviluppo
 ## Analisi di sensibilità
 
 Da `Tools > Analisi di sensibilità...` puoi variare **una sola** variabile alla volta: scegli un parametro oppure una variabile algebrica marcata come input, un output, l'intervallo minimo-massimo e il numero di campioni. DSGraph esegue una copia temporanea del modello per ogni valore e mostra in tabella il valore finale dell'output a `t1`; il modello aperto, i suoi valori e la sua cronologia non vengono modificati. L'analisi richiede almeno due campioni, un intervallo crescente e una configurazione temporale valida. Non effettua variazioni simultanee di più variabili. Al termine, `Scarica CSV` esporta valori ed eventuali errori, mentre `Scarica immagine` salva il grafico vettoriale SVG: input sull'asse X e output sull'asse Y, pronto per le presentazioni.
+
+## Fitting dei parametri
+
+Da `Tools > Fitting dei parametri...` seleziona fino a dieci parametri numerici,
+il relativo intervallo, la variabile simulata e la variabile che contiene i
+dati-obiettivo. Il modulo confronta le serie con l'errore quadratico medio e
+usa un algoritmo evolutivo; popolazione e numero di generazioni sono i due
+controlli principali, mentre elitismo, crossover e mutazione sono nelle
+opzioni avanzate. Una barra indica generazione, avanzamento e tempo residuo
+stimato; il processo può essere interrotto. Al termine la configurazione
+migliore viene applicata ai parametri del modello e il report resta scaricabile.
 
 ## Aspetto dell'interfaccia
 

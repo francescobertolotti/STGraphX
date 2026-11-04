@@ -39,6 +39,22 @@ variabili di stato e ruoli Input/Parametro. La metodologia è disponibile in
 [italiano](docs/COSTRUZIONE-GRAFO-QUALITATIVO.md) e in
 [English](docs/QUALITATIVE-GRAPH-BUILDING.md).
 
+## Decision models
+
+A **Decision model** is a hexagonal node backed by the OpenAI Decisions API.
+Add it from `Insert > Decision model` (or `Alt+5`) and open its dedicated
+editor with a double click. `Instructions` and `Input` may interpolate only
+incoming-node values with `{variableName}`. The result is always numeric:
+choose `predicate`, `choice`, or `score` with an explicit inclusive integer
+`min,max` range containing 2–10 levels. Numeric choices return their selected
+number; textual (or mixed) choices return the zero-based position of the selected
+option. Returned scores use the configured numeric range. Multiple Decision model
+calls run in parallel before the remaining nodes of a time step are evaluated.
+
+Each user supplies their own key from `File > Manage data links and secrets`.
+The key is kept only in the local development server session and is never
+saved in the model. See the detailed Italian usage note in `README-USAGE.md`.
+
 ## Diagramma dei Loop Funzionali
 
 Dal menu `Tools` è disponibile il **Diagramma dei Loop Funzionali**, un'analisi
@@ -110,6 +126,7 @@ Ha un'interfaccia utente responsive, che lo rende utilizzabile anche su tablet.
 * Nelle Opzioni di visualizzazione, l'impostazione `Blocca l'esecuzione se non tutti i nodi sono definiti` evidenzia in rosso i nodi non definiti e blocca l'esecuzione con un messaggio di errore; disattivandola, l'esecuzione conserva il comportamento permissivo precedente (**)
 * Modalità sviluppo opzionale nelle Opzioni di visualizzazione: conserva in RAM gli ultimi cinque passi e permette di ripristinare un passo precedente senza ricalcolarlo; la cronologia non viene salvata nel modello ed è eliminata al termine o con il reset dell'esecuzione (**)
 * Analisi di sensibilità univariata in `Tools > Sensitivity analysis...`: varia un parametro o input per volta e riporta valore finale, grafico SVG ed esportazione CSV senza modificare il modello aperto (**)
+* Fitting evolutivo dei parametri in `Tools > Parameter fitting...`: ottimizza fino a dieci parametri numerici contro una serie-obiettivo, con popolazione e generazioni configurabili, opzioni avanzate e report (**)
 
 #### Funzionalità del linguaggio
 

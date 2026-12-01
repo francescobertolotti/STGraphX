@@ -32,3 +32,7 @@ contextBridge.exposeInMainWorld("STGraphXElectronFiles", {
     typeof text === "string" ? text : String(text ?? ""),
   ),
 });
+
+contextBridge.exposeInMainWorld("STGraphXChatbot", {
+  ask: (payload) => ipcRenderer.invoke("stgraphx:chatbot-ask", payload),
+});

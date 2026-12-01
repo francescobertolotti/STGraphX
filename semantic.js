@@ -13,7 +13,7 @@
     "instanceof", "let", "new", "return", "super", "switch", "this", "throw", "try", "typeof",
     "var", "void", "while", "with", "yield", "enum", "await", "implements", "interface",
     "package", "private", "protected", "public", "static", "null", "true", "false", "time",
-    "t0", "t1", "dt", "and", "or", "not",
+    "t0", "t1", "dt", "timeD", "and", "or", "not",
   ]);
   const graphFunctions = global.GraphFunctions || {};
   const sameArrayShape = graphFunctions.helpers?.sameArrayShape || ((left, right) => JSON.stringify(left) === JSON.stringify(right));
@@ -350,7 +350,7 @@
   function collectIdentifierReferences(expression) {
     const src = String(expression ?? "");
     const refs = new Set();
-    const skipped = new Set(["true", "false", "null", "this", "self", "__self", "$i", "$j", "$value", "time", "t0", "t1", "dt"]);
+    const skipped = new Set(["true", "false", "null", "this", "self", "__self", "$i", "$j", "$value", "time", "t0", "t1", "dt", "timeD"]);
     let i = 0;
     let mode = "code";
     while (i < src.length) {
@@ -2379,6 +2379,7 @@
       "t0",
       "t1",
       "dt",
+      "timeD",
       ...Object.keys(options?.agentFieldAliases || {}),
     ];
     const knownNames = new Set(scopeNames);
@@ -2563,7 +2564,7 @@
   }
 
   function isGlobalParameterNode(node) {
-    return (isParameterNode(node) || String(node?.shape || "") === "ellipse") && Boolean(node?.global);
+    return ["rect", "ellipse", "diamond"].includes(String(node?.shape || "")) && Boolean(node?.global);
   }
 
   function hasExternalValue(node) {
@@ -2629,6 +2630,12 @@
     const getGlobalParameterResult = (globalNode) => {
       if (!globalNode) {
         return null;
+      }
+      if (isStateNode(globalNode)) {
+        const value = resolvedStateValue(globalNode);
+        return globalNode.computedError || value === null || value === undefined
+          ? { ok: false, reason: globalNode.computedError || "dependency" }
+          : { ok: true, value };
       }
       if (hasExternalValue(globalNode)) {
         return fixedResults.get(globalNode.id) || null;

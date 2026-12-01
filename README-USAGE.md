@@ -1,6 +1,6 @@
 # DSGraph: Manuale di uso dell'editor (bozza)
 
-versione 8 ottobre 2026
+versione 1 dicembre 2026
 
 Modifications and additional features Copyright (c) 2026 Francesco Bertolotti.
 
@@ -118,6 +118,12 @@ La gestione avviene direttamente nella finestra:
 - trascina un widget o un testo autonomo nell'area della dashboard per assegnarlo alla pagina attiva; trascinalo poi fuori dall'area per renderlo di nuovo autonomo.
 
 La dashboard puo' anche essere spostata trascinando la barra del titolo e ridimensionata dalla maniglia nell'angolo inferiore destro. Gli elementi assegnati usano coordinate locali alla pagina; le pagine non attive non visualizzano i rispettivi contenuti. La dashboard viene salvata nel JSON del modello ed e' resa anche dal player.
+
+## Widget slider e selezione
+
+Nelle proprietà di uno slider puoi scegliere l'orientamento orizzontale o verticale. Quando il widget è selezionato, le frecce `↑`/`→` aumentano e `↓`/`←` diminuiscono il valore di un passo; le stesse frecce funzionano anche nel controllo slider nativo quando ha il fuoco.
+
+Per spostare più widget, selezionali con `Ctrl`/`⌘` + clic e trascina la barra del titolo di uno dei widget selezionati. Nella barra laterale, `Tab` passa alla proprietà successiva e, dopo l'ultima, torna alla prima; `Shift` + `Tab` esegue il percorso inverso.
 
 ## Vettori e matrici
 
@@ -816,6 +822,18 @@ variabile scalare del modello. Per usare un elemento di un vettore, scrivere ad
 esempio `bordi[0]` o `bordi[1]`. Il valore viene riletto a ogni aggiornamento
 del grafico; lasciando il campo vuoto, il limite resta automatico. Le stesse
 opzioni di assi e limiti sono disponibili anche nel grafico a barre.
+
+Nel grafico X-Y puoi inoltre rendere indipendentemente logaritmico l'asse X o
+l'asse Y, con scala in base 10. In questa modalità vengono mostrati solo i
+punti con coordinata strettamente positiva sull'asse interessato; anche gli
+eventuali limiti manuali devono essere maggiori di zero.
+
+## Zoom della vista
+
+I comandi dello zoom della vista variano il livello del 10% per volta. Le
+scorciatoie `Ctrl`/`⌘` + `+` e `Ctrl`/`⌘` + `-` funzionano anche mentre il
+cursore è nel testo della formula (inclusa l'espressione dello stato iniziale),
+senza modificare il contenuto della formula.
 
 ### Casi non supportati
 

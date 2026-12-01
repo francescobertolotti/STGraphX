@@ -50,7 +50,7 @@ function addCanvasText(at = null) {
     height: 90,
     fillColor: "",
     strokeColor: "",
-    html: `<p><strong>${t("menu.insert.text")}</strong></p><p>${t("text.defaultCanvasText")}</p>`,
+    markdown: `**${t("menu.insert.text")}**\n\n${t("text.defaultCanvasText")}`,
   });
   selectTextItem(id);
 }
@@ -181,6 +181,7 @@ function addSliderWidget(at = null) {
     max: 100,
     step: 1,
     value: 0,
+    orientation: "horizontal",
     rows: [],
     columns: [],
     xyPairs: [],
@@ -296,6 +297,8 @@ function addXYChartWidget(at = null) {
     xMax: null,
     yMin: null,
     yMax: null,
+    xLogScale: false,
+    yLogScale: false,
     xAxisLabel: "",
     yAxisLabel: "",
     showGrid: true,
@@ -687,6 +690,8 @@ function sanitizeXYChartOptions(widget) {
   widget.xMax = normalizeChartAxisLimit(widget.xMax);
   widget.yMin = normalizeChartAxisLimit(widget.yMin);
   widget.yMax = normalizeChartAxisLimit(widget.yMax);
+  widget.xLogScale = widget.xLogScale === true;
+  widget.yLogScale = widget.yLogScale === true;
   widget.xAxisLabel = normalizeAxisLabel(widget.xAxisLabel);
   widget.yAxisLabel = normalizeAxisLabel(widget.yAxisLabel);
   widget.showGrid = widget.showGrid !== false;
@@ -788,6 +793,7 @@ function sanitizeSliderWidgetOptions(widget) {
   if (widget.value > widget.max) {
     widget.value = widget.max;
   }
+  widget.orientation = widget.orientation === "vertical" ? "vertical" : "horizontal";
 }
 
 function sanitizeButtonWidgetOptions(widget) {
@@ -873,13 +879,13 @@ function setWidgetKeyboardValue(widget, direction, pressed) {
 }
 
 function stepSelectedSliderFromKeyboard(key) {
-  if ((key !== "ArrowUp" && key !== "ArrowDown") || ui?.selected?.type !== "widget") return false;
+  if (!["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"].includes(key) || ui?.selected?.type !== "widget") return false;
   const widget = graph.widgets.find((item) => item.id === ui.selected.id);
   if (!widget || widget.type !== "slider") return false;
   const sourceNode = getNodeByName(widget.source);
   if (sourceNode?.shape === "diamond" && isExecutionFrozen()) return false;
   sanitizeSliderWidgetOptions(widget);
-  const direction = key === "ArrowUp" ? 1 : -1;
+  const direction = key === "ArrowUp" || key === "ArrowRight" ? 1 : -1;
   const nextValue = snapSliderValue(Number(widget.value) + (direction * Number(widget.step)), widget.min, widget.max, widget.step);
   if (nextValue === widget.value) return true;
   widget.value = nextValue;
@@ -1252,6 +1258,8 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     xMax: parseAxisLimit(options?.xMax),
     yMin: parseAxisLimit(options?.yMin),
     yMax: parseAxisLimit(options?.yMax),
+    xLogScale: options?.xLogScale === true,
+    yLogScale: options?.yLogScale === true,
     xAxisLabel: normalizeAxisLabel(options?.xAxisLabel),
     yAxisLabel: normalizeAxisLabel(options?.yAxisLabel),
     showGrid: options?.showGrid !== false,
@@ -1260,16 +1268,26 @@ function drawXYChart(canvas, seriesList = [], options = null) {
       ? String(options.legendPosition)
       : "top-right",
   };
+  // A logarithmic coordinate cannot represent zero or negative values.  Keep
+  // the original data for tooltips, but do not plot invalid points.
+  activeSeries.forEach((series) => {
+    series.points = series.points.filter((point) =>
+      (!cfg.xLogScale || point.x > 0) && (!cfg.yLogScale || point.y > 0));
+  });
+  const drawableSeries = activeSeries.filter((series) => series.points.length > 0);
+  if (drawableSeries.length < 1) {
+    return;
+  }
   const fontSize = Number.isFinite(Number(options?.fontSize))
     ? clamp(Math.round(Number(options.fontSize)), 8, 24)
     : 11;
   const chartFont = `${fontSize}px "Noto Sans", "DejaVu Sans", "Liberation Sans", Arial, sans-serif`;
 
-  let minX = activeSeries[0].points[0].x;
+  let minX = drawableSeries[0].points[0].x;
   let maxX = activeSeries[0].points[0].x;
-  let minY = activeSeries[0].points[0].y;
+  let minY = drawableSeries[0].points[0].y;
   let maxY = activeSeries[0].points[0].y;
-  activeSeries.forEach((series) => {
+  drawableSeries.forEach((series) => {
     series.points.forEach((p) => {
       minX = Math.min(minX, p.x);
       maxX = Math.max(maxX, p.x);
@@ -1277,19 +1295,17 @@ function drawXYChart(canvas, seriesList = [], options = null) {
       maxY = Math.max(maxY, p.y);
     });
   });
-  const boundedMinX = cfg.xMin ?? minX;
-  const boundedMaxX = cfg.xMax ?? maxX;
-  const boundedMinY = cfg.yMin ?? minY;
-  const boundedMaxY = cfg.yMax ?? maxY;
+  const boundedMinX = cfg.xMin != null && (!cfg.xLogScale || cfg.xMin > 0) ? cfg.xMin : minX;
+  const boundedMaxX = cfg.xMax != null && (!cfg.xLogScale || cfg.xMax > 0) ? cfg.xMax : maxX;
+  const boundedMinY = cfg.yMin != null && (!cfg.yLogScale || cfg.yMin > 0) ? cfg.yMin : minY;
+  const boundedMaxY = cfg.yMax != null && (!cfg.yLogScale || cfg.yMax > 0) ? cfg.yMax : maxY;
   if (boundedMaxX > boundedMinX) { minX = boundedMinX; maxX = boundedMaxX; }
   if (boundedMaxY > boundedMinY) { minY = boundedMinY; maxY = boundedMaxY; }
   if (minX === maxX) {
-    minX -= 1;
-    maxX += 1;
+    if (cfg.xLogScale) { minX /= 10; maxX *= 10; } else { minX -= 1; maxX += 1; }
   }
   if (minY === maxY) {
-    minY -= 1;
-    maxY += 1;
+    if (cfg.yLogScale) { minY /= 10; maxY *= 10; } else { minY -= 1; maxY += 1; }
   }
 
   const niceStep = (span, approxTicks = 5) => {
@@ -1312,7 +1328,18 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     return base * power;
   };
 
-  const buildTicks = (min, max, approxTicks = 5) => {
+  const buildTicks = (min, max, approxTicks = 5, logarithmic = false) => {
+    if (logarithmic) {
+      const firstPower = Math.ceil(Math.log10(min));
+      const lastPower = Math.floor(Math.log10(max));
+      const ticks = [min];
+      for (let power = firstPower; power <= lastPower; power += 1) {
+        const value = 10 ** power;
+        if (value > min && value < max) ticks.push(value);
+      }
+      ticks.push(max);
+      return [...new Set(ticks)];
+    }
     const span = max - min;
     if (!Number.isFinite(span) || span <= 0) {
       return [min];
@@ -1331,8 +1358,8 @@ function drawXYChart(canvas, seriesList = [], options = null) {
   };
 
   ctx.font = chartFont;
-  const provisionalXTicks = buildTicks(minX, maxX, Math.max(4, Math.floor((width - 48) / 90)));
-  const provisionalYTicks = buildTicks(minY, maxY, Math.max(4, Math.floor((height - 48) / 60)));
+  const provisionalXTicks = buildTicks(minX, maxX, Math.max(4, Math.floor((width - 48) / 90)), cfg.xLogScale);
+  const provisionalYTicks = buildTicks(minY, maxY, Math.max(4, Math.floor((height - 48) / 60)), cfg.yLogScale);
   const maxYLabelWidth = provisionalYTicks.reduce((max, tick) => {
     const label = formatNumberValue(tick);
     return Math.max(max, ctx.measureText(label).width);
@@ -1352,11 +1379,13 @@ function drawXYChart(canvas, seriesList = [], options = null) {
     ctx.strokeRect(leftPad, topPad, plotW, plotH);
   }
 
-  const sx = (x) => leftPad + ((x - minX) / (maxX - minX)) * plotW;
-  const sy = (y) => topPad + plotH - ((y - minY) / (maxY - minY)) * plotH;
+  const mapX = (x) => cfg.xLogScale ? Math.log10(x) : x;
+  const mapY = (y) => cfg.yLogScale ? Math.log10(y) : y;
+  const sx = (x) => leftPad + ((mapX(x) - mapX(minX)) / (mapX(maxX) - mapX(minX))) * plotW;
+  const sy = (y) => topPad + plotH - ((mapY(y) - mapY(minY)) / (mapY(maxY) - mapY(minY))) * plotH;
   const chartHitTargets = [];
-  const xTicks = buildTicks(minX, maxX, Math.max(4, Math.floor(plotW / 90)));
-  const yTicks = buildTicks(minY, maxY, Math.max(4, Math.floor(plotH / 60)));
+  const xTicks = buildTicks(minX, maxX, Math.max(4, Math.floor(plotW / 90)), cfg.xLogScale);
+  const yTicks = buildTicks(minY, maxY, Math.max(4, Math.floor(plotH / 60)), cfg.yLogScale);
   const chartPointBudget = Math.max(200, Math.floor(plotW * 2));
   const sampleSeriesPoints = (points) => {
     if (!Array.isArray(points) || points.length <= chartPointBudget) {
@@ -1409,7 +1438,7 @@ function drawXYChart(canvas, seriesList = [], options = null) {
   ctx.beginPath();
   ctx.rect(leftPad, topPad, plotW, plotH);
   ctx.clip();
-  activeSeries.forEach((series, s) => {
+  drawableSeries.forEach((series, s) => {
     const color = series.color || defaultChartSeriesColor(s);
     // Decimation is appropriate for a continuous path, but not for a scatter
     // plot: dropping samples changes the displayed population (for example,
@@ -1443,7 +1472,10 @@ function drawXYChart(canvas, seriesList = [], options = null) {
         chartHitTargets.push({
           kind: "line",
           x1: sx(start.x), y1: sy(start.y), x2: sx(end.x), y2: sy(end.y),
-          valueAt: (ratio) => ({ x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio }),
+          valueAt: (ratio) => ({
+            x: cfg.xLogScale ? 10 ** (Math.log10(start.x) + (Math.log10(end.x) - Math.log10(start.x)) * ratio) : start.x + (end.x - start.x) * ratio,
+            y: cfg.yLogScale ? 10 ** (Math.log10(start.y) + (Math.log10(end.y) - Math.log10(start.y)) * ratio) : start.y + (end.y - start.y) * ratio,
+          }),
           tolerance: Math.max(7, series.lineWidth + 4),
         });
       }
@@ -1550,7 +1582,7 @@ function drawXYChart(canvas, seriesList = [], options = null) {
 
   const legendSeries = [];
   const seenLegendLabels = new Set();
-  activeSeries.forEach((series, idx) => {
+  drawableSeries.forEach((series, idx) => {
     const key = String(series.label || `s${idx + 1}`);
     if (seenLegendLabels.has(key)) {
       return;
@@ -3452,7 +3484,7 @@ function refreshWidgetFrame(widget) {
   root.style.width = `${widget.width}px`;
   root.style.height = widget.minimized ? "36px" : `${widget.height}px`;
   root.style.transform = `scale(${zoom})`;
-  root.classList.toggle("selected", ui.selected?.type === "widget" && ui.selected.id === widget.id);
+  root.classList.toggle("selected", ui.selectedWidgets?.has(widget.id) || (ui.selected?.type === "widget" && ui.selected.id === widget.id));
   return true;
 }
 
@@ -3473,11 +3505,15 @@ function renderWidgets() {
       }
       return false;
     }
-    if (!(ui.selected?.type === "widget" && ui.selected.id === widget.id)) {
+    if (!ui.selectedWidgets?.has(widget.id)) {
       selectWidget(widget.id);
     }
+    const draggedWidgets = graph.widgets
+      .filter((candidate) => (ui.selectedWidgets?.has(candidate.id) || candidate.id === widget.id) && candidate.dashboardPageId === widget.dashboardPageId)
+      .map((candidate) => ({ id: candidate.id, startX: candidate.x, startY: candidate.y }));
     ui.widgetDrag = {
       widgetId: widget.id,
+      widgets: draggedWidgets,
       pointerId: evt.pointerId,
       startClientX: evt.clientX,
       startClientY: evt.clientY,
@@ -3525,7 +3561,7 @@ function renderWidgets() {
     }
     const root = document.createElement("div");
     root.className = `value-widget widget-type-${widget.type}`;
-    if (ui.selected?.type === "widget" && ui.selected.id === widget.id) {
+    if (ui.selectedWidgets?.has(widget.id) || (ui.selected?.type === "widget" && ui.selected.id === widget.id)) {
       root.classList.add("selected");
     }
     if (typeof isAnalysisFocusActive === "function" && isAnalysisFocusActive("widget", widget.id)) {
@@ -3552,7 +3588,12 @@ function renderWidgets() {
         return;
       }
       evt.stopPropagation();
-      if (!(ui.selected?.type === "widget" && ui.selected.id === widget.id)) {
+      if (evt.ctrlKey || evt.metaKey) {
+        selectWidget(widget.id, true);
+        render();
+        return;
+      }
+      if (!ui.selectedWidgets?.has(widget.id)) {
         selectWidget(widget.id);
         render();
       }
@@ -3593,7 +3634,7 @@ function renderWidgets() {
       if (isEditingUiLocked()) {
         return;
       }
-      if (!(ui.selected?.type === "widget" && ui.selected.id === widget.id)) {
+      if (!ui.selectedWidgets?.has(widget.id)) {
         selectWidget(widget.id);
         render();
       }
@@ -3751,12 +3792,14 @@ function renderWidgets() {
     } else if (widget.type === "slider") {
       const sliderWrap = document.createElement("div");
       sliderWrap.className = "slider-widget-wrap";
+      sliderWrap.classList.toggle("vertical", widget.orientation === "vertical");
 
       const sourceNode = getNodeByName(widget.source);
       const lockedForRun = sourceNode?.shape === "diamond" && isExecutionFrozen();
 
       const slider = document.createElement("input");
       slider.type = "range";
+      slider.classList.toggle("vertical", widget.orientation === "vertical");
       slider.min = String(widget.min);
       slider.max = String(widget.max);
       slider.step = String(widget.step);
@@ -4248,7 +4291,8 @@ function removeSelected() {
 
   if (ui.selected?.type === "widget") {
     runWidgetAction(() => {
-      graph.widgets = graph.widgets.filter((w) => w.id !== ui.selected.id);
+      const selectedIds = ui.selectedWidgets?.size ? ui.selectedWidgets : new Set([ui.selected.id]);
+      graph.widgets = graph.widgets.filter((w) => !selectedIds.has(w.id));
       clearAllSelection();
       setStatusKey("status.widgetDeleted");
     });
@@ -4651,7 +4695,7 @@ function openTextContextMenu(evt, item) {
             editorModal.classList.remove("hidden");
           }
           if (editorInput) {
-            editorInput.value = String(item.html ?? "");
+            editorInput.value = String(item.markdown ?? item.html ?? "");
             editorInput.focus();
             editorInput.select();
           }
@@ -4890,6 +4934,9 @@ function buildNodeTooltipText(node) {
 }
 
 function canvasTextDisplayHtml(item) {
+  if (typeof item?.markdown === "string") {
+    return renderMarkdownText(item.markdown);
+  }
   const sanitized = sanitizeRichTextHtml(item?.html ?? "");
   return sanitized || `<p>${t("text.defaultCanvasText")}</p>`;
 }
@@ -4907,7 +4954,8 @@ function updateSelectedTextHtml(nextValue) {
   if (editorInput && document.activeElement !== editorInput) {
     editorInput.value = nextValue;
   }
-  item.html = String(nextValue ?? "");
+  item.markdown = String(nextValue ?? "");
+  delete item.html;
   sanitizeTextItem(item);
   dirtySinceLastSave = true;
   updateFileStatusLabel(true);
@@ -5423,6 +5471,19 @@ function refreshWidgetConfigPanel(widget) {
     rangeRow.appendChild(createCompactField("widget.sliderStep", stepInput));
     rangeRow.appendChild(createCompactField("widget.sliderMax", maxInput));
     sliderSection.appendChild(rangeRow);
+    const orientationSelect = document.createElement("select");
+    [["horizontal", "widget.sliderOrientation.horizontal"], ["vertical", "widget.sliderOrientation.vertical"]].forEach(([value, key]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = t(key);
+      orientationSelect.appendChild(option);
+    });
+    orientationSelect.value = widget.orientation;
+    orientationSelect.addEventListener("change", () => runAction(() => {
+      widget.orientation = orientationSelect.value;
+      sanitizeSliderWidgetOptions(widget);
+    }));
+    sliderSection.appendChild(createCompactField("widget.sliderOrientation", orientationSelect, "tooltip.widget.sliderOrientation"));
     return;
   }
 
@@ -6804,6 +6865,25 @@ function refreshWidgetConfigPanel(widget) {
     addAxisLabel("yAxisLabel", "widget.axisYLabel", "tooltip.widget.axisYLabel"),
   );
   chartAxisSection.appendChild(axisLabelsRow);
+
+  const logScaleRow = document.createElement("div");
+  logScaleRow.className = "row2-exec";
+  const addLogScaleToggle = (property, labelKey, tooltipKey) => {
+    const label = document.createElement("label");
+    label.className = "menu-check compact-bool";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = widget[property] === true;
+    input.addEventListener("change", () => runAction(() => { widget[property] = input.checked; }));
+    label.append(input, document.createTextNode(t(labelKey)));
+    setConfigTooltip(label, tooltipKey);
+    return label;
+  };
+  logScaleRow.append(
+    addLogScaleToggle("xLogScale", "widget.axisXLogScale", "tooltip.widget.axisXLogScale"),
+    addLogScaleToggle("yLogScale", "widget.axisYLogScale", "tooltip.widget.axisYLogScale"),
+  );
+  chartAxisSection.appendChild(logScaleRow);
 
   const gridLabel = document.createElement("label");
   gridLabel.className = "menu-check compact-bool";

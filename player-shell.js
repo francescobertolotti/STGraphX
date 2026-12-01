@@ -322,6 +322,7 @@
         : null,
       tableScrolling: widget?.tableScrolling === "first" ? "first" : "last",
       xMin: widget?.xMin ?? null, xMax: widget?.xMax ?? null, yMin: widget?.yMin ?? null, yMax: widget?.yMax ?? null,
+      xLogScale: widget?.xLogScale === true, yLogScale: widget?.yLogScale === true,
       showAxes: widget?.showAxes !== false,
       tableColumnOptions: Object.fromEntries(Object.entries(widget?.tableColumnOptions || {}).map(([name, options]) => [String(name), {
         label: String(options?.label ?? "").trim(),
@@ -348,6 +349,7 @@
       min: Number.isFinite(Number(widget?.min)) ? Number(widget.min) : 0,
       max: Number.isFinite(Number(widget?.max)) ? Number(widget.max) : 100,
       step: Number.isFinite(Number(widget?.step)) ? Number(widget.step) : 1,
+      orientation: widget?.orientation === "vertical" ? "vertical" : "horizontal",
       value: widget?.type === "button"
         ? Boolean(widget?.value)
         : (widget?.type === "dpad" && [0, 1, 2, 3, 4].includes(Number(widget?.value)) ? Number(widget.value) : (Number.isFinite(Number(widget?.value)) ? Number(widget.value) : 0)),
@@ -534,8 +536,33 @@
   }
 
   function canvasTextDisplayHtml(item) {
-    const html = String(item?.html ?? "");
-    return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "");
+    if (typeof item?.markdown !== "string") {
+      const html = String(item?.html ?? "");
+      return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "");
+    }
+    const escape = (value) => String(value ?? "")
+      .replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
+    const math = [];
+    const stash = (formula, display) => {
+      const token = `\u0000M${math.length}\u0000`;
+      let rendered = escape(formula)
+        .replace(/\\(pi|alpha|beta|gamma|delta|theta|lambda|mu|sigma|phi|omega)/gu, (_match, name) => ({ pi: "π", alpha: "α", beta: "β", gamma: "γ", delta: "δ", theta: "θ", lambda: "λ", mu: "μ", sigma: "σ", phi: "φ", omega: "ω" })[name])
+        .replace(/\^\{([^{}]*)\}/gu, "<sup>$1</sup>").replace(/_\{([^{}]*)\}/gu, "<sub>$1</sub>");
+      math.push(`<span class="latex${display ? " latex-display" : ""}">${rendered}</span>`);
+      return token;
+    };
+    const source = String(item.markdown)
+      .replace(/\$\$([\s\S]+?)\$\$/gu, (_match, formula) => stash(formula, true))
+      .replace(/\$([^$\n]+?)\$/gu, (_match, formula) => stash(formula, false));
+    const inline = (value) => escape(value)
+      .replace(/\*\*([^*]+)\*\*/gu, "<strong>$1</strong>")
+      .replace(/(?<!\*)\*([^*]+)\*(?!\*)/gu, "<em>$1</em>")
+      .replace(/\u0000M(\d+)\u0000/gu, (_match, index) => math[Number(index)] || "");
+    return source.split(/\r?\n/gu).filter((line) => line.trim()).map((line) => {
+      const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
+      if (heading) return `<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`;
+      return `<p>${inline(line)}</p>`;
+    }).join("");
   }
 
   function chartLineDash(lineStyle) {
@@ -563,10 +590,12 @@
     const showAxes = options.showAxes !== false;
     if (showAxes) { ctx.strokeStyle = "#d7e1eb"; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1); }
 
+    const xLogScale = options.xLogScale === true;
+    const yLogScale = options.yLogScale === true;
     const series = pairs
       .map((pair) => ({
         ...pair,
-        points: Array.isArray(pair.points) ? pair.points.filter((pt) => Number.isFinite(pt?.x) && Number.isFinite(pt?.y)) : [],
+        points: Array.isArray(pair.points) ? pair.points.filter((pt) => Number.isFinite(pt?.x) && Number.isFinite(pt?.y) && (!xLogScale || pt.x > 0) && (!yLogScale || pt.y > 0)) : [],
       }))
       .filter((pair) => pair.points.length > 0);
     if (!series.length) {
@@ -589,19 +618,23 @@
     });
     const limit = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
     const xMin = limit(options.xMin); const xMax = limit(options.xMax); const yMin = limit(options.yMin); const yMax = limit(options.yMax);
-    if ((xMin ?? minX) < (xMax ?? maxX)) { minX = xMin ?? minX; maxX = xMax ?? maxX; }
-    if ((yMin ?? minY) < (yMax ?? maxY)) { minY = yMin ?? minY; maxY = yMax ?? maxY; }
+    const boundedMinX = xMin != null && (!xLogScale || xMin > 0) ? xMin : minX;
+    const boundedMaxX = xMax != null && (!xLogScale || xMax > 0) ? xMax : maxX;
+    const boundedMinY = yMin != null && (!yLogScale || yMin > 0) ? yMin : minY;
+    const boundedMaxY = yMax != null && (!yLogScale || yMax > 0) ? yMax : maxY;
+    if (boundedMinX < boundedMaxX) { minX = boundedMinX; maxX = boundedMaxX; }
+    if (boundedMinY < boundedMaxY) { minY = boundedMinY; maxY = boundedMaxY; }
     if (minX === maxX) {
-      minX -= 1;
-      maxX += 1;
+      if (xLogScale) { minX /= 10; maxX *= 10; } else { minX -= 1; maxX += 1; }
     }
     if (minY === maxY) {
-      minY -= 1;
-      maxY += 1;
+      if (yLogScale) { minY /= 10; maxY *= 10; } else { minY -= 1; maxY += 1; }
     }
     const pad = showAxes ? 18 : 8;
-    const sx = (width - pad * 2) / (maxX - minX);
-    const sy = (height - pad * 2) / (maxY - minY);
+    const mapX = (value) => xLogScale ? Math.log10(value) : value;
+    const mapY = (value) => yLogScale ? Math.log10(value) : value;
+    const sx = (width - pad * 2) / (mapX(maxX) - mapX(minX));
+    const sy = (height - pad * 2) / (mapY(maxY) - mapY(minY));
     const chartHitTargets = [];
 
     if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.beginPath(); ctx.moveTo(pad, height - pad); ctx.lineTo(width - pad, height - pad); ctx.moveTo(pad, pad); ctx.lineTo(pad, height - pad); ctx.stroke(); }
@@ -614,8 +647,8 @@
         ctx.save(); ctx.globalAlpha = pair.lineAlpha == null ? 1 : pair.lineAlpha;
         ctx.beginPath();
         pair.points.forEach((pt, idx) => {
-          const x = pad + (pt.x - minX) * sx;
-          const y = height - pad - (pt.y - minY) * sy;
+          const x = pad + (mapX(pt.x) - mapX(minX)) * sx;
+          const y = height - pad - (mapY(pt.y) - mapY(minY)) * sy;
           if (idx === 0) {
             ctx.moveTo(x, y);
           } else {
@@ -629,9 +662,12 @@
           const end = pair.points[index];
           chartHitTargets.push({
             kind: "line",
-            x1: pad + (start.x - minX) * sx, y1: height - pad - (start.y - minY) * sy,
-            x2: pad + (end.x - minX) * sx, y2: height - pad - (end.y - minY) * sy,
-            valueAt: (ratio) => ({ x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio }),
+            x1: pad + (mapX(start.x) - mapX(minX)) * sx, y1: height - pad - (mapY(start.y) - mapY(minY)) * sy,
+            x2: pad + (mapX(end.x) - mapX(minX)) * sx, y2: height - pad - (mapY(end.y) - mapY(minY)) * sy,
+            valueAt: (ratio) => ({
+              x: xLogScale ? 10 ** (Math.log10(start.x) + (Math.log10(end.x) - Math.log10(start.x)) * ratio) : start.x + (end.x - start.x) * ratio,
+              y: yLogScale ? 10 ** (Math.log10(start.y) + (Math.log10(end.y) - Math.log10(start.y)) * ratio) : start.y + (end.y - start.y) * ratio,
+            }),
           });
         }
       }
@@ -643,8 +679,8 @@
           ? pair.points
           : [pair.points[pair.points.length - 1]].filter(Boolean);
         pointsToDraw.forEach((pt) => {
-          const x = pad + (pt.x - minX) * sx;
-          const y = height - pad - (pt.y - minY) * sy;
+          const x = pad + (mapX(pt.x) - mapX(minX)) * sx;
+          const y = height - pad - (mapY(pt.y) - mapY(minY)) * sy;
           chartHitTargets.push({ kind: "point", x, y, radius: Math.max(7, (pair.pointSize || 2) + 4), value: pt });
           ctx.fillStyle = pair.pointColor || pair.color || "#2d7ff9";
           ctx.beginPath();
@@ -1349,6 +1385,12 @@
             gap: 6px;
             align-items: center;
           }
+          .input-wrap.slider-vertical { height:100%; display:grid; justify-items:center; }
+          .input-wrap.slider-vertical .slider-range-line { height:100%; grid-template-columns:auto 1fr 76px; grid-template-rows:1fr; }
+          .input-wrap.slider-vertical .slider-bound-min { grid-column:1; align-self:end; }
+          .input-wrap.slider-vertical .slider-bound-max { grid-column:1; align-self:start; }
+          .input-wrap.slider-vertical input[type="range"] { grid-column:2; justify-self:center; }
+          .input-wrap.slider-vertical .slider-widget-number { grid-column:3; }
           .slider-bound {
             font-size: 0.85em;
             color: #4e6072;
@@ -1368,6 +1410,10 @@
             width: 100%; margin: 0; min-height: 20px; height: 20px; padding: 0;
             appearance: none; -webkit-appearance: none; border-radius: 999px;
             background: linear-gradient(to right, #1681df 0 var(--slider-progress, 0%), #d5dce3 var(--slider-progress, 0%) 100%) center / 100% 6px no-repeat;
+          }
+          .input-wrap input[type="range"].vertical {
+            width:20px; height:100%; min-height:72px; writing-mode:vertical-lr; direction:rtl;
+            background:linear-gradient(to top,#1681df 0 var(--slider-progress,0%),#d5dce3 var(--slider-progress,0%) 100%) center / 6px 100% no-repeat;
           }
           .input-wrap input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: transparent; }
           .input-wrap input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 50%; background: #1681df; }
@@ -1499,6 +1545,25 @@
           .canvas-text-content h2:last-child,
           .canvas-text-content h3:last-child {
             margin-bottom: 0;
+          }
+          .canvas-text-content .latex {
+            font-family: "Times New Roman", Times, serif;
+            white-space: nowrap;
+          }
+          .canvas-text-content .latex-display {
+            display: block;
+            margin: 0.3em 0;
+            text-align: center;
+          }
+          .canvas-text-content .latex-fraction {
+            display: inline-grid;
+            grid-template-rows: auto auto;
+            vertical-align: middle;
+            text-align: center;
+            line-height: 1.05;
+          }
+          .canvas-text-content .latex-fraction > :first-child {
+            border-bottom: 1px solid currentColor;
           }
           .empty {
             color: #70859b;
@@ -1671,7 +1736,7 @@
         deepClone: runtimeShared.deepClone,
         localFunctionsForSemantics: (model) => Array.isArray(model?.localFunctions) ? model.localFunctions : [],
         globalParameterNodesForModel: (model, targetNodeId = null) => (model?.nodes || []).filter((node) =>
-          (node?.shape === "diamond" || node?.shape === "ellipse") && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
+          ["diamond", "ellipse", "rect"].includes(node?.shape) && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
         referencedGlobalParameterNodesForTarget: (model, targetNode, fieldKey = "value") => {
           if (!targetNode) {
             return [];
@@ -1681,7 +1746,7 @@
             : String(targetNode.valueExpression ?? "");
           const refs = collectExpressionIdentifierReferences(expr);
           return (model?.nodes || []).filter((node) =>
-            (node?.shape === "diamond" || node?.shape === "ellipse")
+            ["diamond", "ellipse", "rect"].includes(node?.shape)
             && node.global === true
             && node.id !== targetNode?.id
             && refs.has(String(node.name ?? "")));
@@ -3077,11 +3142,13 @@
       if (widget.type === "slider") {
         const wrap = document.createElement("div");
         wrap.className = "input-wrap";
+        wrap.classList.toggle("slider-vertical", widget.orientation === "vertical");
         const minLabel = document.createElement("span");
         minLabel.className = "slider-bound slider-bound-min";
         minLabel.textContent = formatNumberValue(execution, Number(widget.min));
         const range = document.createElement("input");
         range.type = "range";
+        range.classList.toggle("vertical", widget.orientation === "vertical");
         range.min = String(widget.min);
         range.max = String(widget.max);
         range.step = String(widget.step);

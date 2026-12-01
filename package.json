@@ -33,6 +33,7 @@
     "files": [
       "app.js",
       "decision-model.js",
+      "chatbot-service.js",
       "local-functions-core.js",
       "help-content.js",
       "model-analysis-core.js",
@@ -64,6 +65,7 @@
       "i18n-inline.js",
       "examples/**/*",
       "help/**/*",
+      "libro/**/*",
       "icon.svg",
       "icon.png",
       "icon.ico",

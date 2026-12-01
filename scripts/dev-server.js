@@ -9,6 +9,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { createChatbotService } = require('../chatbot-service.js');
 
 const root = path.resolve(__dirname, '..');
 const host = process.env.HOST || '127.0.0.1';
@@ -34,6 +35,7 @@ function localApiKey() {
     return String(env.match(/^OPENAI_API_KEY\s*=\s*(.+)$/m)?.[1] ?? '').trim().replace(/^['"]|['"]$/g, '');
   } catch (_err) { return ''; }
 }
+const chatbot = createChatbotService({ rootDir: root, apiKeyProvider: localApiKey });
 
 function safePath(urlPath) {
   const decoded = decodeURIComponent(String(urlPath || '/').split('?')[0]);
@@ -61,6 +63,22 @@ const server = http.createServer((req, res) => {
         const body = await apiResponse.text();
         res.writeHead(apiResponse.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(body);
       } catch (err) { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: err.message || 'Decision request failed' })); }
+    });
+    return;
+  }
+  if (req.method === 'POST' && String(req.url).split('?')[0] === '/api/chatbot') {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(raw || '{}');
+        const result = await chatbot.ask({ ...payload, apiKey: String(payload.apiKey || '').trim() || sessionApiKey });
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        res.writeHead(502, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: String(err?.message || 'Tutor request failed') }));
+      }
     });
     return;
   }

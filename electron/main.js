@@ -9,6 +9,16 @@
 const { app, BrowserWindow, clipboard, dialog, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
+const fsSync = require('fs');
+const { createChatbotService } = require('../chatbot-service.js');
+
+function localApiKey() {
+  try {
+    const env = fsSync.readFileSync(path.join(__dirname, '..', '.env.local'), 'utf8');
+    return String(env.match(/^OPENAI_API_KEY\s*=\s*(.+)$/m)?.[1] ?? '').trim().replace(/^['"]|['"]$/g, '');
+  } catch (_err) { return ''; }
+}
+const chatbot = createChatbotService({ rootDir: path.join(__dirname, '..'), apiKeyProvider: localApiKey });
 
 function resolveSupportedLang(raw) {
   const value = String(raw || '').trim().toLowerCase();
@@ -112,6 +122,7 @@ function createWindow() {
 app.whenReady().then(() => {
   app.setName('DSGraph');
   ipcMain.handle('stgraphx:read-clipboard-text', () => clipboard.readText());
+  ipcMain.handle('stgraphx:chatbot-ask', async (_event, payload = {}) => chatbot.ask(payload));
   ipcMain.handle('stgraphx:write-clipboard-text', (_event, text) => {
     clipboard.writeText(String(text ?? ''));
     return true;

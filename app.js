@@ -123,6 +123,19 @@ const developmentModeInput = document.getElementById("developmentModeInput");
 
 const noSelection = document.getElementById("noSelection");
 const globalPanel = document.getElementById("globalPanel");
+const chatbotModal = document.getElementById("chatbotModal");
+const chatbotCard = chatbotModal?.querySelector(".chatbot-card");
+const socraticTutorBtn = document.getElementById("socraticTutorBtn");
+const chatbotCloseBtn = document.getElementById("chatbotCloseBtn");
+const chatbotApiKeyInput = document.getElementById("chatbotApiKeyInput");
+const chatbotModelInput = document.getElementById("chatbotModelInput");
+const chatbotResponseLengthInput = document.getElementById("chatbotResponseLengthInput");
+const chatbotMessages = document.getElementById("chatbotMessages");
+const chatbotQuestionInput = document.getElementById("chatbotQuestionInput");
+const chatbotSendBtn = document.getElementById("chatbotSendBtn");
+const chatbotNewBtn = document.getElementById("chatbotNewBtn");
+const chatbotPdfBtn = document.getElementById("chatbotPdfBtn");
+const chatbotResizeHandle = document.getElementById("chatbotResizeHandle");
 const nodePanel = document.getElementById("nodePanel");
 const edgePanel = document.getElementById("edgePanel");
 const widgetPanel = document.getElementById("widgetPanel");
@@ -473,6 +486,7 @@ const MIN_GRAPH_WIDTH = BASE_CANVAS_WIDTH / 2;
 const MIN_GRAPH_HEIGHT = BASE_CANVAS_HEIGHT / 2;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
+const ZOOM_STEP = 1.1;
 const SUPPORTED_LANGS = new Set(["it", "en"]);
 const CHART_SERIES_PALETTE = ["#0e7ac4", "#e67e22", "#27ae60", "#8e44ad", "#c0392b", "#16a085"];
 const RECENT_MODELS_STORAGE_KEY = "stgraphx.recentModels.v1";
@@ -1008,6 +1022,8 @@ const qualitativeGraphWizard = {
 const ui = {
   selected: null,
   selectedNodes: new Set(),
+  selectedWidgets: new Set(),
+  chatbotMessages: [],
   selectedControlPoint: null,
   lastControlPointTap: null,
   drag: null,
@@ -1027,7 +1043,7 @@ const ui = {
   showEdgeLabels: true,
   gridSize: 20,
   tooltipDelayMs: 300,
-  visualTheme: "legacy",
+  visualTheme: "minimalist",
   minimalistNightMode: false,
   developmentMode: false,
   zoom: 1,
@@ -1458,7 +1474,11 @@ function populateNodeColorSelect(selectEl, presets) {
 }
 
 function sanitizeTextItem(item) {
-  item.html = String(item?.html ?? "");
+  if (typeof item?.markdown === "string") {
+    item.markdown = String(item.markdown);
+  } else {
+    item.html = String(item?.html ?? "");
+  }
   item.x = Number.isFinite(Number(item?.x)) ? Number(item.x) : 120;
   item.y = Number.isFinite(Number(item?.y)) ? Number(item.y) : 120;
   item.width = clamp(Number(item?.width) || 220, 40, 1200);
@@ -1539,6 +1559,92 @@ function sanitizeRichTextHtml(rawHtml) {
 
   walk(template.content);
   return template.innerHTML.trim();
+}
+
+function escapeTextMarkup(value) {
+  return String(value ?? "")
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/"/gu, "&quot;")
+    .replace(/'/gu, "&#39;");
+}
+
+function renderLatexMarkup(source, display = false) {
+  let out = escapeTextMarkup(source).trim();
+  const group = (value) => String(value || "").replace(/[{}]/gu, "");
+  out = out
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/gu, (_match, numerator, denominator) => (
+      `<span class="latex-fraction"><span>${group(numerator)}</span><span>${group(denominator)}</span></span>`
+    ))
+    .replace(/\\sqrt\{([^{}]*)\}/gu, (_match, value) => `√<span class="latex-root">${group(value)}</span>`)
+    .replace(/\\(pi|alpha|beta|gamma|delta|Delta|theta|lambda|mu|sigma|phi|omega)/gu, (_match, symbol) => ({
+      pi: "π", alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", theta: "θ", lambda: "λ", mu: "μ", sigma: "σ", phi: "φ", omega: "ω",
+    })[symbol])
+    .replace(/\\(times|cdot|leq|geq|neq|rightarrow|leftarrow|infty)/gu, (_match, symbol) => ({
+      times: "×", cdot: "·", leq: "≤", geq: "≥", neq: "≠", rightarrow: "→", leftarrow: "←", infty: "∞",
+    })[symbol])
+    .replace(/\\(quad|qquad|,|;|!|left|right)/gu, " ")
+    .replace(/\^\{([^{}]*)\}/gu, "<sup>$1</sup>")
+    .replace(/_\{([^{}]*)\}/gu, "<sub>$1</sub>")
+    .replace(/\^([A-Za-z0-9])/gu, "<sup>$1</sup>")
+    .replace(/_([A-Za-z0-9])/gu, "<sub>$1</sub>");
+  return `<span class="latex${display ? " latex-display" : ""}">${out}</span>`;
+}
+
+function renderMarkdownText(markdown) {
+  const math = [];
+  const stashMath = (formula, display) => {
+    const token = `\u0000MATH${math.length}\u0000`;
+    math.push(renderLatexMarkup(formula, display));
+    return token;
+  };
+  const source = String(markdown ?? "")
+    .replace(/\$\$([\s\S]+?)\$\$/gu, (_match, formula) => stashMath(formula, true))
+    .replace(/\$([^$\n]+?)\$/gu, (_match, formula) => stashMath(formula, false));
+  const inline = (raw) => escapeTextMarkup(raw)
+    .replace(/`([^`]+)`/gu, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gu, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/gu, "<strong>$1</strong>")
+    .replace(/__([^_]+)__/gu, "<strong>$1</strong>")
+    .replace(/~~([^~]+)~~/gu, "<del>$1</del>")
+    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/gu, "<em>$1</em>")
+    .replace(/\u0000MATH(\d+)\u0000/gu, (_match, index) => math[Number(index)] || "");
+  const lines = source.split(/\r?\n/gu);
+  const out = [];
+  let listType = "";
+  const closeList = () => {
+    if (listType) out.push(`</${listType}>`);
+    listType = "";
+  };
+  lines.forEach((line) => {
+    const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
+    const unordered = /^[-*+]\s+(.+)$/u.exec(line);
+    const ordered = /^\d+[.)]\s+(.+)$/u.exec(line);
+    if (heading) {
+      closeList();
+      const level = heading[1].length;
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+    } else if (unordered || ordered) {
+      const nextList = unordered ? "ul" : "ol";
+      if (listType && listType !== nextList) closeList();
+      if (!listType) {
+        listType = nextList;
+        out.push(`<${listType}>`);
+      }
+      out.push(`<li>${inline((unordered || ordered)[1])}</li>`);
+    } else if (/^\s*---+\s*$/u.test(line)) {
+      closeList();
+      out.push("<hr>");
+    } else if (!line.trim()) {
+      closeList();
+    } else {
+      closeList();
+      out.push(`<p>${inline(line)}</p>`);
+    }
+  });
+  closeList();
+  return out.join("") || `<p>${t("text.defaultCanvasText")}</p>`;
 }
 
 function hasPlatformApi(name) {
@@ -1803,7 +1909,7 @@ function normalizeTooltipDelayMs(value) {
 }
 
 function normalizeVisualTheme(value) {
-  return String(value ?? "").trim().toLowerCase() === "minimalist" ? "minimalist" : "legacy";
+  return String(value ?? "").trim().toLowerCase() === "legacy" ? "legacy" : "minimalist";
 }
 
 // Interface appearance is intentionally stored locally: opening a model must
@@ -1813,7 +1919,7 @@ function restoreVisualThemePreferences() {
     ui.visualTheme = normalizeVisualTheme(window.localStorage.getItem(UI_THEME_STORAGE_KEY));
     ui.minimalistNightMode = window.localStorage.getItem(UI_MINIMALIST_NIGHT_MODE_STORAGE_KEY) === "true";
   } catch {
-    ui.visualTheme = "legacy";
+    ui.visualTheme = "minimalist";
     ui.minimalistNightMode = false;
   }
 }
@@ -3806,6 +3912,189 @@ function closeFunctionsHelp() {
     return;
   }
   functionsHelpModal.classList.add("hidden");
+}
+
+function renderChatbotMessages() {
+  if (!chatbotMessages) return;
+  chatbotMessages.innerHTML = "";
+  if (!ui.chatbotMessages.length) {
+    const intro = document.createElement("p");
+    intro.className = "chatbot-empty";
+    intro.textContent = t("chatbot.empty");
+    chatbotMessages.appendChild(intro);
+    return;
+  }
+  ui.chatbotMessages.forEach((message) => {
+    const entry = document.createElement("article");
+    entry.className = `chatbot-message ${message.role}${message.pending ? " pending" : ""}`;
+    if (message.pending) {
+      entry.setAttribute("aria-label", t("chatbot.generating"));
+      entry.innerHTML = '<span></span><span></span><span></span>';
+    } else {
+      appendChatbotMessageContent(entry, String(message.content || ""));
+    }
+    chatbotMessages.appendChild(entry);
+  });
+  chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+}
+
+function chatbotBookUrl(source, heading = "") {
+  const match = /^libro\/(\d{2})-/u.exec(String(source || ""));
+  if (!match) return "";
+  const chapter = `capitolo-${Number(match[1])}`;
+  const cleanHeading = String(heading || "").replace(/\s*\{#[^}]+\}\s*/gu, "").replace(/[\*_`]/gu, "").trim();
+  const anchor = /\{#([^}]+)\}/u.exec(String(heading || ""))?.[1]
+    || cleanHeading.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLocaleLowerCase().replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "");
+  return `libro/index.html?chapter=${encodeURIComponent(chapter)}${anchor ? `&section=${encodeURIComponent(anchor)}` : ""}`;
+}
+
+function appendChatbotMessageContent(container, content) {
+  const citationPattern = /\[(libro\/[^,\]]+),\s*§\s*([^\]]+)\]/gu;
+  let lastIndex = 0;
+  let match;
+  while ((match = citationPattern.exec(content))) {
+    appendChatbotTextWithMath(container, content.slice(lastIndex, match.index));
+    const link = document.createElement("a");
+    link.className = "chatbot-book-link";
+    link.href = chatbotBookUrl(match[1], match[2]) || "#";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = String(match[2]).replace(/\s*\{#[^}]+\}\s*/gu, "").replace(/\*\*/gu, "").trim() || t("chatbot.bookLink");
+    link.title = match[0];
+    if (link.href.endsWith("#")) link.removeAttribute("href");
+    container.append(link);
+    lastIndex = citationPattern.lastIndex;
+  }
+  appendChatbotTextWithMath(container, content.slice(lastIndex));
+}
+
+function appendChatbotTextWithMath(container, text) {
+  const formulaPattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/gu;
+  let lastIndex = 0;
+  let match;
+  while ((match = formulaPattern.exec(text))) {
+    appendChatbotMarkdown(container, text.slice(lastIndex, match.index));
+    const template = document.createElement("template");
+    template.innerHTML = renderLatexMarkup(match[1] ?? match[2] ?? "", Boolean(match[1]));
+    container.append(template.content);
+    lastIndex = formulaPattern.lastIndex;
+  }
+  appendChatbotMarkdown(container, text.slice(lastIndex));
+}
+
+function appendChatbotMarkdown(container, text) {
+  const template = document.createElement("template");
+  const inline = (value) => String(value || "")
+    .replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;")
+    .replace(/`([^`]+)`/gu, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/gu, "<strong>$1</strong>")
+    .replace(/__([^_]+)__/gu, "<strong>$1</strong>")
+    .replace(/~~([^~]+)~~/gu, "<del>$1</del>")
+    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/gu, "<em>$1</em>");
+  const lines = String(text || "").split(/\r?\n/gu);
+  const out = [];
+  let list = "";
+  const closeList = () => { if (list) out.push(`</${list}>`); list = ""; };
+  lines.forEach((line) => {
+    const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
+    const unordered = /^[-*+]\s+(.+)$/u.exec(line);
+    const ordered = /^\d+[.)]\s+(.+)$/u.exec(line);
+    if (heading) {
+      closeList();
+      const level = heading[1].length;
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+    } else if (unordered || ordered) {
+      const next = unordered ? "ul" : "ol";
+      if (list && list !== next) closeList();
+      if (!list) { list = next; out.push(`<${list}>`); }
+      out.push(`<li>${inline((unordered || ordered)[1])}</li>`);
+    } else if (!line.trim()) {
+      closeList();
+      out.push("<br>");
+    } else {
+      closeList();
+      out.push(`${inline(line)}<br>`);
+    }
+  });
+  closeList();
+  template.innerHTML = out.join("");
+  container.append(template.content);
+}
+
+function openSocraticTutor() {
+  closeTopMenus();
+  chatbotModal?.classList.remove("hidden");
+  renderChatbotMessages();
+  window.setTimeout(() => chatbotApiKeyInput?.focus(), 0);
+}
+
+function closeSocraticTutor() {
+  chatbotModal?.classList.add("hidden");
+}
+
+function startNewChatbotConversation() {
+  ui.chatbotMessages = [];
+  if (chatbotQuestionInput) chatbotQuestionInput.value = "";
+  renderChatbotMessages();
+  chatbotQuestionInput?.focus();
+}
+
+function exportChatbotConversationPdf() {
+  if (!ui.chatbotMessages.length) return;
+  const escape = (value) => String(value || "").replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
+  const body = ui.chatbotMessages.map((message) => `<section class="${escape(message.role)}"><h2>${escape(message.role === "user" ? t("chatbot.pdf.user") : t("chatbot.pdf.tutor"))}</h2><p>${escape(message.content).replace(/\n/gu, "<br>")}</p></section>`).join("");
+  const printable = window.open("", "_blank");
+  if (!printable) return;
+  printable.opener = null;
+  printable.document.write(`<!doctype html><html><head><title>${escape(t("chatbot.title"))}</title><style>body{font:14px/1.45 system-ui,sans-serif;margin:28px;color:#172b3a}h1{font-size:22px}h2{font-size:12px;text-transform:uppercase;margin:0 0 5px}.user{background:#eef6ff;padding:12px;margin:12px 0;border-radius:8px}.assistant{padding:12px;margin:12px 0;border:1px solid #ccd9e5;border-radius:8px}p{margin:0}</style></head><body><h1>${escape(t("chatbot.title"))}</h1>${body}</body></html>`);
+  printable.document.close();
+  printable.focus();
+  printable.print();
+}
+
+async function askSocraticTutor() {
+  const question = String(chatbotQuestionInput?.value || "").trim();
+  if (!question || chatbotSendBtn?.disabled) return;
+  const apiKey = String(chatbotApiKeyInput?.value || "").trim();
+  ui.chatbotMessages.push({ role: "user", content: question });
+  const pendingMessage = { role: "assistant", pending: true, content: "" };
+  ui.chatbotMessages.push(pendingMessage);
+  chatbotQuestionInput.value = "";
+  renderChatbotMessages();
+  chatbotSendBtn.disabled = true;
+  try {
+    const payload = {
+      question,
+      apiKey,
+      history: ui.chatbotMessages,
+      model: exportGraphData(),
+      modelName: chatbotModelInput?.value || "gpt-6-luna",
+      responseLength: chatbotResponseLengthInput?.value || "medium",
+    };
+    const result = typeof window.STGraphXChatbot?.ask === "function"
+      ? await window.STGraphXChatbot.ask(payload)
+      : await fetch("/api/chatbot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+        .then(async (response) => {
+          const raw = await response.text();
+          let body = {};
+          try {
+            body = raw ? JSON.parse(raw) : {};
+          } catch (_err) {
+            body = { error: raw || `HTTP ${response.status}` };
+          }
+          if (!response.ok) throw new Error(body?.error || `HTTP ${response.status}`);
+          return body;
+        });
+    if (apiKey && chatbotApiKeyInput) chatbotApiKeyInput.value = "";
+    pendingMessage.pending = false;
+    pendingMessage.content = result.outOfScope ? t("chatbot.outOfScope") : (result.answer || t("chatbot.noAnswer"));
+  } catch (err) {
+    pendingMessage.pending = false;
+    pendingMessage.content = t("chatbot.error", { message: String(err?.message || err) });
+  } finally {
+    chatbotSendBtn.disabled = false;
+    renderChatbotMessages();
+  }
 }
 
 function openExamplesHelp() {
@@ -7599,6 +7888,7 @@ function updateFileStatusLabel(dirty = dirtySinceLastSave) {
 
 function scheduleFileStatusRefresh() {
   hideStatusNotice();
+  clearRuntimeErrorsAfterEdit();
   if (fileStatusRefreshTimer != null) {
     return;
   }
@@ -7902,14 +8192,11 @@ function canMarkNodeAsInput(node) {
 }
 
 function canMarkNodeAsGlobal(node) {
-  return Boolean(node && (
-    node.shape === "diamond"
-    || (node.shape === "ellipse" && expressionUsesReadData(node.valueExpression))
-  ));
+  return Boolean(node && ["rect", "ellipse", "diamond"].includes(node.shape));
 }
 
 function isGlobalParameterNode(node) {
-  return Boolean(node && node.global && (node.shape === "diamond" || node.shape === "ellipse"));
+  return Boolean(node && node.global && ["rect", "ellipse", "diamond"].includes(node.shape));
 }
 
 function nodeHasRuntimeError(node) {
@@ -9385,6 +9672,7 @@ function clearAllSelection() {
   requestExpressionEditorSelectionChange(() => {
     ui.selected = null;
     ui.selectedNodes.clear();
+    ui.selectedWidgets.clear();
     ui.selectedControlPoint = null;
     ui.lastControlPointTap = null;
     refreshSidebar();
@@ -9395,6 +9683,10 @@ function syncNodeSelectionFocus() {
   if (ui.selected?.type === "widget") {
     const widget = getWidgetById(ui.selected.id);
     if (!widget) {
+      ui.selected = null;
+    }
+    ui.selectedWidgets = new Set([...ui.selectedWidgets].filter((id) => Boolean(getWidgetById(id))));
+    if (ui.selectedWidgets.size === 0) {
       ui.selected = null;
     }
     ui.selectedNodes.clear();
@@ -9440,6 +9732,7 @@ function selectEdge(id) {
   requestExpressionEditorSelectionChange(() => {
     ui.selected = { type: "edge", id };
     ui.selectedNodes.clear();
+    ui.selectedWidgets.clear();
     ui.selectedControlPoint = null;
     refreshSidebar();
   }, `edge:${id}`);
@@ -9449,6 +9742,7 @@ function selectEdgeLabel(id) {
   requestExpressionEditorSelectionChange(() => {
     ui.selected = { type: "edgeLabel", id };
     ui.selectedNodes.clear();
+    ui.selectedWidgets.clear();
     ui.selectedControlPoint = null;
     refreshSidebar();
   }, `edgeLabel:${id}`);
@@ -9522,9 +9816,18 @@ function defaultEdgeLabel(edge, text = "") {
   };
 }
 
-function selectWidget(id) {
+function selectWidget(id, additive = false) {
   requestExpressionEditorSelectionChange(() => {
-    ui.selected = { type: "widget", id };
+    const next = additive && ui.selected?.type === "widget"
+      ? new Set(ui.selectedWidgets)
+      : new Set();
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    ui.selectedWidgets = next;
+    ui.selected = next.size > 0 ? { type: "widget", id: next.has(id) ? id : [...next].at(-1) } : null;
     ui.selectedNodes.clear();
     ui.selectedControlPoint = null;
     refreshSidebar();
@@ -9535,6 +9838,7 @@ function selectTextItem(id) {
   requestExpressionEditorSelectionChange(() => {
     ui.selected = { type: "text", id };
     ui.selectedNodes.clear();
+    ui.selectedWidgets.clear();
     ui.selectedControlPoint = null;
     refreshSidebar();
   }, `text:${id}`);
@@ -9549,7 +9853,7 @@ function syncSelectedTextInputs(item = null) {
   if (!target) {
     return;
   }
-  const value = String(target.html ?? "");
+  const value = String(target.markdown ?? target.html ?? "");
   if (textHtmlInput && document.activeElement !== textHtmlInput) {
     textHtmlInput.value = value;
   }
@@ -9592,6 +9896,7 @@ function addNodeToSelection(id) {
   }
   requestExpressionEditorSelectionChange(() => {
     ui.selectedNodes.add(id);
+    ui.selectedWidgets.clear();
     ui.selectedControlPoint = null;
     ui.selected = null;
     syncNodeSelectionFocus();
@@ -9604,6 +9909,7 @@ function setNodeSelection(ids, additive = false) {
   ids.forEach((id) => nextIds.add(id));
   const nextSelectionKey = nextIds.size === 1 ? `node:${[...nextIds][0]}` : "";
   requestExpressionEditorSelectionChange(() => {
+    ui.selectedWidgets.clear();
     if (!additive) {
       ui.selectedNodes.clear();
     }
@@ -9744,7 +10050,9 @@ function exportGraphData() {
       fillColor: String(item.fillColor ?? ""),
       strokeColor: String(item.strokeColor ?? ""),
       dashboardPageId: normalizeDashboardPageId(item.dashboardPageId),
-      html: String(item.html ?? ""),
+      ...(typeof item.markdown === "string"
+        ? { markdown: String(item.markdown) }
+        : { html: String(item.html ?? "") }),
     })),
     widgets: graph.widgets.map((w) => ({
       id: w.id,
@@ -9772,6 +10080,8 @@ function exportGraphData() {
       xMax: serializeChartAxisLimit(w.xMax),
       yMin: serializeChartAxisLimit(w.yMin),
       yMax: serializeChartAxisLimit(w.yMax),
+      xLogScale: w.xLogScale === true,
+      yLogScale: w.yLogScale === true,
       xAxisLabel: String(w.xAxisLabel ?? "").trim().slice(0, 120),
       yAxisLabel: String(w.yAxisLabel ?? "").trim().slice(0, 120),
       showGrid: w.showGrid !== false,
@@ -9818,6 +10128,7 @@ function exportGraphData() {
       min: Number.isFinite(Number(w.min)) ? Number(w.min) : 0,
       max: Number.isFinite(Number(w.max)) ? Number(w.max) : 100,
       step: Number.isFinite(Number(w.step)) ? Number(w.step) : 1,
+      orientation: w.orientation === "vertical" ? "vertical" : "horizontal",
       value: w.type === "button"
         ? Boolean(w.initialValue ?? w.value)
         : (w.type === "dpad" && [0, 1, 2, 3, 4].includes(Number(w.value)) ? Number(w.value) : (Number.isFinite(Number(w.value)) ? Number(w.value) : 0)),
@@ -10010,7 +10321,7 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
       name: n.name,
       input: shape === "ellipse" ? Boolean(n.input) : false,
       output: Boolean(n.output),
-      global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
+      global: shape !== "submodel" ? Boolean(n.global) : false,
       shape,
       x: n.x,
       y: n.y,
@@ -10071,7 +10382,9 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
         fillColor: normalizeColorString(item.fillColor),
         strokeColor: normalizeColorString(item.strokeColor),
         dashboardPageId: item.dashboardPageId,
-        html: String(item.html ?? ""),
+        ...(typeof item.markdown === "string"
+          ? { markdown: String(item.markdown) }
+          : { html: String(item.html ?? "") }),
       };
       sanitizeTextItem(out);
       return out;
@@ -10106,6 +10419,8 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
         xMax: parseChartAxisLimit(w.xMax),
         yMin: parseChartAxisLimit(w.yMin),
         yMax: parseChartAxisLimit(w.yMax),
+        xLogScale: w.xLogScale === true,
+        yLogScale: w.yLogScale === true,
         xAxisLabel: String(w.xAxisLabel ?? "").trim().slice(0, 120),
         yAxisLabel: String(w.yAxisLabel ?? "").trim().slice(0, 120),
         showGrid: w.showGrid !== false,
@@ -10152,6 +10467,7 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
         min: Number.isFinite(Number(w.min)) ? Number(w.min) : 0,
         max: Number.isFinite(Number(w.max)) ? Number(w.max) : 100,
         step: Number.isFinite(Number(w.step)) ? Number(w.step) : 1,
+        orientation: w.orientation === "vertical" ? "vertical" : "horizontal",
         value: w.type === "button"
           ? (w.initialValue === true || w.initialValue === "true" || w.initialValue === 1 || w.initialValue === "1"
             || ((w.initialValue == null) && (w.value === true || w.value === "true" || w.value === 1 || w.value === "1")))
@@ -10313,8 +10629,16 @@ function cancelTransaction() {
 function runAction(mutator) {
   beginTransaction();
   mutator();
+  clearRuntimeErrorsAfterEdit();
   commitTransaction();
   render();
+}
+
+function clearRuntimeErrorsAfterEdit() {
+  graph.nodes.forEach((node) => {
+    node.computedError = "";
+    node.pendingStateError = "";
+  });
 }
 
 function runWidgetAction(mutator) {
@@ -11531,6 +11855,7 @@ function refreshSidebar() {
   syncExpressionEditorToSelectedNode();
   updateDeleteActionLabel();
   updateEditActionButtons();
+
 
   if (ui.selected?.type === "edge") {
     delete propsList.dataset.ownerKey;
@@ -13322,7 +13647,7 @@ function importGraphData(data) {
         name: typeof n.name === "string" ? n.name : t("node.defaultName", { id: n.id }),
         input: shape === "ellipse" ? Boolean(n.input) : false,
         output: Boolean(n.output),
-        global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
+        global: shape !== "submodel" ? Boolean(n.global) : false,
         type: serializeNodeType(shape),
         x: Number.isFinite(n.x) ? n.x : 200,
         y: Number.isFinite(n.y) ? n.y : 200,
@@ -13404,7 +13729,9 @@ function importGraphData(data) {
           fillColor: normalizeColorString(item.fillColor),
           strokeColor: normalizeColorString(item.strokeColor),
           dashboardPageId: item.dashboardPageId,
-          html: String(item.html ?? ""),
+          ...(typeof item.markdown === "string"
+            ? { markdown: String(item.markdown) }
+            : { html: String(item.html ?? "") }),
         };
         sanitizeTextItem(out);
         return out;
@@ -13477,6 +13804,8 @@ function importGraphData(data) {
         xMax: parseChartAxisLimit(w.xMax),
         yMin: parseChartAxisLimit(w.yMin),
         yMax: parseChartAxisLimit(w.yMax),
+        xLogScale: w.xLogScale === true,
+        yLogScale: w.yLogScale === true,
         xAxisLabel: String(w.xAxisLabel ?? "").trim().slice(0, 120),
         yAxisLabel: String(w.yAxisLabel ?? "").trim().slice(0, 120),
         showGrid: w.showGrid !== false,
@@ -13523,6 +13852,7 @@ function importGraphData(data) {
         min: Number.isFinite(Number(w.min)) ? Number(w.min) : 0,
         max: Number.isFinite(Number(w.max)) ? Number(w.max) : 100,
         step: Number.isFinite(Number(w.step)) ? Number(w.step) : 1,
+        orientation: w.orientation === "vertical" ? "vertical" : "horizontal",
         value: w.type === "button"
           ? (w.initialValue === true || w.initialValue === "true" || w.initialValue === 1 || w.initialValue === "1"
             || ((w.initialValue == null) && (w.value === true || w.value === "true" || w.value === 1 || w.value === "1")))
@@ -15168,8 +15498,8 @@ window.addEventListener("pointermove", (evt) => {
   if (ui.modalResize && evt.pointerId === ui.modalResize.pointerId) {
     const card = ui.modalResize.card;
     if (card) {
-      const nextWidth = clamp(ui.modalResize.startWidth + (evt.clientX - ui.modalResize.startClientX), 780, window.innerWidth - 20);
-      const nextHeight = clamp(ui.modalResize.startHeight + (evt.clientY - ui.modalResize.startClientY), 420, window.innerHeight - 20);
+      const nextWidth = clamp(ui.modalResize.startWidth + (evt.clientX - ui.modalResize.startClientX), ui.modalResize.minWidth || 780, window.innerWidth - 20);
+      const nextHeight = clamp(ui.modalResize.startHeight + (evt.clientY - ui.modalResize.startClientY), ui.modalResize.minHeight || 420, window.innerHeight - 20);
       card.style.transform = "none";
       card.style.left = `${ui.modalResize.startLeft}px`;
       card.style.top = `${ui.modalResize.startTop}px`;
@@ -15209,12 +15539,14 @@ window.addEventListener("pointermove", (evt) => {
       const dx = (evt.clientX - ui.widgetDrag.startClientX) / z;
       const dy = (evt.clientY - ui.widgetDrag.startClientY) / z;
       const dragSnap = ui.snapToGrid && !ui.widgetDrag.snapOnRelease;
-      widget.x = dragSnap ? snap(ui.widgetDrag.startX + dx) : ui.widgetDrag.startX + dx;
-      widget.y = dragSnap ? snap(ui.widgetDrag.startY + dy) : ui.widgetDrag.startY + dy;
+      (ui.widgetDrag.widgets || [{ id: widget.id, startX: ui.widgetDrag.startX, startY: ui.widgetDrag.startY }]).forEach((start) => {
+        const target = graph.widgets.find((candidate) => candidate.id === start.id);
+        if (!target) return;
+        target.x = dragSnap ? snap(start.startX + dx) : start.startX + dx;
+        target.y = dragSnap ? snap(start.startY + dy) : start.startY + dy;
+        if (!refreshWidgetFrame(target)) renderWidgets();
+      });
       updateDashboardDropState(widget);
-      if (!refreshWidgetFrame(widget)) {
-        renderWidgets();
-      }
     }
     return;
   }
@@ -15470,13 +15802,20 @@ window.addEventListener("pointerup", (evt) => {
 
   if (ui.widgetDrag && evt.pointerId === ui.widgetDrag.pointerId) {
     const widget = graph.widgets.find((w) => w.id === ui.widgetDrag.widgetId);
-    if (widget && ui.widgetDrag.snapOnRelease && ui.snapToGrid) {
-      widget.x = snap(widget.x);
-      widget.y = snap(widget.y);
-    }
+    (ui.widgetDrag.widgets || (widget ? [{ id: widget.id, startX: ui.widgetDrag.startX, startY: ui.widgetDrag.startY }] : [])).forEach((start) => {
+      const target = graph.widgets.find((candidate) => candidate.id === start.id);
+      if (target && ui.widgetDrag.snapOnRelease && ui.snapToGrid) {
+        target.x = snap(target.x);
+        target.y = snap(target.y);
+      }
+    });
     const droppedInDashboard = widget && dropItemIntoActiveDashboardPage(widget);
     ui.dashboardDropState = null;
-    const moved = widget && (widget.x !== ui.widgetDrag.startX || widget.y !== ui.widgetDrag.startY);
+    const moved = (ui.widgetDrag.widgets || (widget ? [{ id: widget.id, startX: ui.widgetDrag.startX, startY: ui.widgetDrag.startY }] : []))
+      .some((start) => {
+        const target = graph.widgets.find((candidate) => candidate.id === start.id);
+        return target && (target.x !== start.startX || target.y !== start.startY);
+      });
     ui.widgetDrag = null;
     commitTransaction();
     if (moved || droppedInDashboard) {
@@ -16014,11 +16353,11 @@ fitContentItem.addEventListener("click", () => {
 });
 
 zoomInItem.addEventListener("click", () => {
-  applyZoom(ui.zoom * 1.2);
+  applyZoom(ui.zoom * ZOOM_STEP);
 });
 
 zoomOutItem.addEventListener("click", () => {
-  applyZoom(ui.zoom / 1.2);
+  applyZoom(ui.zoom / ZOOM_STEP);
 });
 
 zoomResetItem.addEventListener("click", () => {
@@ -16429,7 +16768,7 @@ graphViewport.addEventListener(
       return;
     }
     evt.preventDefault();
-    const factor = evt.deltaY < 0 ? 1.12 : 1 / 1.12;
+    const factor = evt.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
     applyZoom(ui.zoom * factor, evt.clientX, evt.clientY);
   },
   { passive: false },
@@ -16837,7 +17176,8 @@ function bindTextInputEditor(input) {
     if (!item) {
       return;
     }
-    item.html = String(input.value ?? "");
+    item.markdown = String(input.value ?? "");
+    delete item.html;
     sanitizeTextItem(item);
     syncSelectedTextInputs(item);
     dirtySinceLastSave = true;
@@ -16861,51 +17201,55 @@ if (textHtmlInput) {
 
 function handleTextEditorTool(tool) {
   if (tool === "h1") {
-    wrapTextSelection("<h1>", "</h1>", t("text.toolbarHeading1"));
+    wrapTextSelection("# ", "", t("text.toolbarHeading1"));
     return;
   }
   if (tool === "h2") {
-    wrapTextSelection("<h2>", "</h2>", t("text.toolbarHeading2"));
+    wrapTextSelection("## ", "", t("text.toolbarHeading2"));
     return;
   }
   if (tool === "h3") {
-    wrapTextSelection("<h3>", "</h3>", t("text.toolbarHeading3"));
+    wrapTextSelection("### ", "", t("text.toolbarHeading3"));
     return;
   }
   if (tool === "p") {
-    wrapTextSelection("<p>", "</p>", t("text.toolbarParagraph"));
+    wrapTextSelection("", "\n\n", t("text.toolbarParagraph"));
     return;
   }
   if (tool === "b") {
-    wrapTextSelection("<strong>", "</strong>");
+    wrapTextSelection("**", "**");
     return;
   }
   if (tool === "i") {
-    wrapTextSelection("<em>", "</em>");
+    wrapTextSelection("*", "*");
     return;
   }
   if (tool === "u") {
-    wrapTextSelection("<u>", "</u>");
+    wrapTextSelection("~~", "~~");
     return;
   }
   if (tool === "ul") {
-    wrapTextSelection("<ul>\n<li>", "</li>\n</ul>", t("text.toolbarListItem"));
+    wrapTextSelection("- ", "", t("text.toolbarListItem"));
     return;
   }
   if (tool === "ol") {
-    wrapTextSelection("<ol>\n<li>", "</li>\n</ol>", t("text.toolbarListItem"));
+    wrapTextSelection("1. ", "", t("text.toolbarListItem"));
     return;
   }
   if (tool === "li") {
-    wrapTextSelection("<li>", "</li>", t("text.toolbarListItem"));
+    wrapTextSelection("- ", "", t("text.toolbarListItem"));
+    return;
+  }
+  if (tool === "latex") {
+    wrapTextSelection("$", "$", "x^2");
     return;
   }
   if (tool === "br") {
-    insertTextHtmlSnippet("<br>");
+    insertTextHtmlSnippet("\n");
     return;
   }
   if (tool === "hr") {
-    insertTextHtmlSnippet("<hr>");
+    insertTextHtmlSnippet("\n---\n");
   }
 }
 
@@ -17301,10 +17645,42 @@ bindModalDragHandle(watchDebuggerModal, ".watch-debugger-card");
 bindModalDragHandle(localFunctionsModal, ".local-functions-card");
 bindModalDragHandle(presentationGroupsModal, ".presentation-groups-card");
 bindModalDragHandle(textEditorModal, ".text-editor-card");
+if (chatbotModal) {
+  bindModalDragHandle(chatbotModal, ".chatbot-card");
+  if (chatbotResizeHandle && chatbotCard) {
+    chatbotResizeHandle.addEventListener("pointerdown", (evt) => {
+      if (isCompactTouchPointerEvent(evt)) return;
+      evt.preventDefault();
+      const rect = chatbotCard.getBoundingClientRect();
+      chatbotCard.style.transform = "none";
+      chatbotCard.style.left = `${rect.left}px`;
+      chatbotCard.style.top = `${rect.top}px`;
+      chatbotCard.style.width = `${rect.width}px`;
+      chatbotCard.style.height = `${rect.height}px`;
+      ui.modalResize = { pointerId: evt.pointerId, startClientX: evt.clientX, startClientY: evt.clientY, startWidth: rect.width, startHeight: rect.height, startLeft: rect.left, startTop: rect.top, minWidth: 360, minHeight: 420, card: chatbotCard };
+      evt.currentTarget?.setPointerCapture?.(evt.pointerId);
+    });
+  }
+}
 if (functionsHelpBtn) {
   functionsHelpBtn.addEventListener("click", () => {
     closeTopMenus();
     openFunctionsHelp();
+  });
+}
+if (socraticTutorBtn) {
+  socraticTutorBtn.addEventListener("click", openSocraticTutor);
+}
+if (chatbotCloseBtn) chatbotCloseBtn.addEventListener("click", closeSocraticTutor);
+if (chatbotSendBtn) chatbotSendBtn.addEventListener("click", () => { void askSocraticTutor(); });
+if (chatbotNewBtn) chatbotNewBtn.addEventListener("click", startNewChatbotConversation);
+if (chatbotPdfBtn) chatbotPdfBtn.addEventListener("click", exportChatbotConversationPdf);
+if (chatbotQuestionInput) {
+  chatbotQuestionInput.addEventListener("keydown", (evt) => {
+    if ((evt.ctrlKey || evt.metaKey) && evt.key === "Enter") {
+      evt.preventDefault();
+      void askSocraticTutor();
+    }
   });
 }
 if (eightTupleBtn) {
@@ -17825,6 +18201,38 @@ window.addEventListener("keydown", (evt) => {
 }, true);
 
 document.addEventListener("keydown", (evt) => {
+  const formulaInput = evt.target === expressionEditorTextarea || evt.target === expressionStateInitialInput;
+  if (formulaInput && (evt.ctrlKey || evt.metaKey)) {
+    if (evt.key === "+" || evt.key === "=") {
+      evt.preventDefault();
+      applyZoom(ui.zoom * ZOOM_STEP);
+      return;
+    }
+    if (evt.key === "-" || evt.key === "_") {
+      evt.preventDefault();
+      applyZoom(ui.zoom / ZOOM_STEP);
+      return;
+    }
+  }
+  if (
+    evt.key === "Tab"
+    && !evt.defaultPrevented
+    && sidebar?.contains(evt.target)
+    && !evt.target?.classList?.contains("expression-editor-textarea")
+  ) {
+    const controls = [...sidebar.querySelectorAll(
+      'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((control) => control.offsetParent !== null);
+    const currentIndex = controls.indexOf(evt.target);
+    if (currentIndex >= 0 && controls.length > 0) {
+      evt.preventDefault();
+      const nextIndex = evt.shiftKey
+        ? (currentIndex - 1 + controls.length) % controls.length
+        : (currentIndex + 1) % controls.length;
+      controls[nextIndex].focus();
+      return;
+    }
+  }
   if (!dashboardRenameModal?.classList.contains("hidden")) {
     if (evt.key === "Escape") {
       evt.preventDefault();
@@ -18021,6 +18429,13 @@ document.addEventListener("keydown", (evt) => {
   if (evt.ctrlKey || evt.metaKey) {
     const key = evt.key.toLowerCase();
     const typingTarget = isTypingTarget(evt.target);
+    const chatbotTextTarget = Boolean(evt.target?.closest?.(".chatbot-message"));
+    const chatbotSelection = String(window.getSelection?.()?.toString() || "").trim();
+    // Do not turn Ctrl/Cmd+C into "copy widget" when the learner selected a
+    // tutor response: let the browser perform its normal text copy instead.
+    if (key === "c" && chatbotTextTarget && chatbotSelection) {
+      return;
+    }
     if (key === "a" && !typingTarget) {
       evt.preventDefault();
       selectAllNodes();
@@ -18075,12 +18490,12 @@ document.addEventListener("keydown", (evt) => {
     }
     if (evt.key === "+" || evt.key === "=") {
       evt.preventDefault();
-      applyZoom(ui.zoom * 1.2);
+      applyZoom(ui.zoom * ZOOM_STEP);
       return;
     }
     if (evt.key === "-" || evt.key === "_") {
       evt.preventDefault();
-      applyZoom(ui.zoom / 1.2);
+      applyZoom(ui.zoom / ZOOM_STEP);
       return;
     }
     if (evt.key === "0") {

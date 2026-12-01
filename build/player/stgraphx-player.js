@@ -1,6 +1,6 @@
 /*!
  * STGraphX Embedded Player Bundle
- * Generated: 2026-11-02T09:41:53.569Z
+ * Generated: 2026-11-30T08:52:47.768Z
  */
 
 /* --- vendor/xlsx/xlsx.full.min.js --- */
@@ -604,6 +604,7 @@ window.STGraphXI18nBundles = {
     "label.developmentMode": "Modalità sviluppo",
     "label.submodelPath": "File sottomodello",
     "label.textHtml": "Contenuto formattato",
+    "label.textMarkdown": "Contenuto Markdown",
     "label.timeCurrent": "Tempo corrente",
     "label.timeDelayMs": "Ritardo (ms)",
     "label.timeEnd": "t1",
@@ -777,6 +778,7 @@ window.STGraphXI18nBundles = {
     "expr.help.nrows": "Il numero di righe della matrice. Per una popolazione di agenti coincide con il numero di agenti. Esempio: `nrows(agents)`.",
     "expr.help.or": "Disgiunzione logica (equivalente a `||`). Esempio: `a or b`.",
     "expr.help.piecewise": "Segnale definito dai punti di controllo `cx` e `cy` con interpolazione lineare: `cx` e `cy` sono vettori numerici della stessa lunghezza, con almeno due elementi; `cx` deve essere strettamente crescente. `x` puo essere scalare, vettore o matrice. Fuori dall'intervallo di `cx` restituisce il valore dell'estremo piu vicino. Esempio: piecewise([0,2,5], [0,10,4], time).",
+    "expr.help.pi": "Costante pi greco. Vale circa `3.141592653589793`. Esempio: `2*pi`.",
     "expr.help.poisson": "Distribuzione di Poisson (parametro predefinito: `rate=1`). Se `x` manca, estrae un campione. Con `mode=0` calcola la pmf, con `mode=1` la cdf, con `mode=2` il quantile discreto. Esempi: `poisson()`; `poisson([4], 2, 0)`.",
     "expr.help.powerLaw": "Distribuzione power law continua: `alpha` deve essere maggiore di `1`, `xmin` è opzionale e vale `1` per default. Se `x` manca, estrae un campione. Con `mode=0` calcola la pdf, con `mode=1` la cdf, con `mode=2` la icdf. Esempi: `powerLaw([2.5])`; `powerLaw([2.5, 3], 4, 0)`; `powerLaw([2.5, 3], 0.5, 2)`.",
     "expr.help.pos": "Parte positiva di `x`: `x` se positivo, altrimenti `0`. Esempio: `pos(-2) -> 0`.",
@@ -1032,9 +1034,11 @@ window.STGraphXI18nBundles = {
     "widget.autoOption": "auto",
     "widget.axisLimitsLabel": "Limiti assi x,y",
     "widget.axisXLabel": "Etichetta asse X",
+    "widget.axisXLogScale": "X logaritmico",
     "widget.axisXMax": "X max",
     "widget.axisXMin": "X min",
     "widget.axisYLabel": "Etichetta asse Y",
+    "widget.axisYLogScale": "Y logaritmico",
     "widget.axisYMax": "Y max",
     "widget.axisYMin": "Y min",
     "widget.binaryFalseLabel": "Testo per 0",
@@ -1192,6 +1196,9 @@ window.STGraphXI18nBundles = {
     "widget.sliderMax": "Max",
     "widget.sliderMin": "Min",
     "widget.sliderRangeLabel": "Intervallo",
+    "widget.sliderOrientation": "Orientamento",
+    "widget.sliderOrientation.horizontal": "Orizzontale",
+    "widget.sliderOrientation.vertical": "Verticale",
     "widget.sliderSourceLabel": "Nodo",
     "widget.sliderStep": "Passo",
     "widget.sliderTitle": "Slider {id}",
@@ -1224,7 +1231,7 @@ window.STGraphXI18nBundles = {
     "hint.edge.2": "Drag punto: sposta.",
     "hint.edge.3": "Doppio click punto: rimuovi.",
     "hint.edge.4": "Trascina dal centro di un nodo a un altro nodo per creare frecce.",
-    "hint.textFormatting": "Puoi usare HTML semplice come <b>, <i>, <u>, <br>, <p> e stili inline per colore, sfondo, allineamento e dimensione del testo.",
+    "hint.textFormatting": "Usa Markdown: # titoli, **grassetto**, *corsivo*, elenchi e link. Le formule LaTex possono essere racchiuse tra $...$ oppure $$...$$.",
     "status.alreadySaved": "Nessuna modifica da salvare.",
     "status.breakpointHit": "Breakpoint raggiunto a t = {time}.",
     "status.cancelOp": "Operazione in corso annullata.",
@@ -1480,9 +1487,11 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.axisXMax": "Limite superiore dell'asse X. Inserisci un numero oppure una variabile scalare, ad esempio bordi[1]; lascia vuoto per calcolarlo automaticamente.",
     "tooltip.widget.axisXMin": "Limite inferiore dell'asse X. Inserisci un numero oppure una variabile scalare, ad esempio bordi[0]; lascia vuoto per calcolarlo automaticamente.",
     "tooltip.widget.axisXLabel": "Testo visualizzato sotto l'asse X. Lascia vuoto per non mostrare un'etichetta.",
+    "tooltip.widget.axisXLogScale": "Usa una scala logaritmica in base 10. I valori non positivi non vengono visualizzati.",
     "tooltip.widget.axisYMax": "Limite superiore dell'asse Y. Inserisci un numero oppure una variabile scalare, ad esempio bordi[1]; lascia vuoto per calcolarlo automaticamente.",
     "tooltip.widget.axisYMin": "Limite inferiore dell'asse Y. Inserisci un numero oppure una variabile scalare, ad esempio bordi[0]; lascia vuoto per calcolarlo automaticamente.",
     "tooltip.widget.axisYLabel": "Testo visualizzato accanto all'asse Y. Lascia vuoto per non mostrare un'etichetta.",
+    "tooltip.widget.axisYLogScale": "Usa una scala logaritmica in base 10. I valori non positivi non vengono visualizzati.",
     "tooltip.widget.visualizedLabel": "Nome mostrato nella legenda per questa coppia. Lascia vuoto per usare il nome automatico.",
     "tooltip.widget.binaryFalseLabel": "Testo sovrapposto al widget quando il valore booleano e 0 o falso. Lascia vuoto per non mostrare testo.",
     "tooltip.widget.binaryTrueLabel": "Testo sovrapposto al widget quando il valore booleano e 1 o vero. Lascia vuoto per non mostrare testo.",
@@ -1553,7 +1562,8 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.sliderMax": "Valore massimo selezionabile con lo slider.",
     "tooltip.widget.sliderMin": "Valore minimo selezionabile con lo slider.",
     "tooltip.widget.sliderRange": "Definisce valore minimo, passo di variazione e valore massimo dello slider.",
-    "tooltip.widget.sliderStep": "Incremento applicato quando si sposta lo slider. Quando lo slider è selezionato, Freccia su e Freccia giù aumentano o riducono il valore di un passo.",
+    "tooltip.widget.sliderOrientation": "Visualizza lo slider in orizzontale oppure in verticale.",
+    "tooltip.widget.sliderStep": "Incremento applicato quando si sposta lo slider. Quando lo slider è selezionato, Freccia su/destra e Freccia giù/sinistra aumentano o riducono il valore di un passo.",
     "tooltip.widget.tableAlign": "Allineamento orizzontale del testo nelle celle della tabella. È l'impostazione generale quando una singola colonna non ne specifica una propria.",
     "tooltip.widget.tableColumn": "Nodo o variabile di sistema da visualizzare in questa colonna.",
     "tooltip.widget.tableColumnProperties": "Apre le proprietà specifiche di questa colonna.",
@@ -2086,6 +2096,7 @@ window.STGraphXI18nBundles = {
     "label.developmentMode": "Development mode",
     "label.submodelPath": "Submodel file",
     "label.textHtml": "Formatted content",
+    "label.textMarkdown": "Markdown content",
     "label.timeCurrent": "Current time",
     "label.timeDelayMs": "Delay (ms)",
     "label.timeEnd": "t1",
@@ -2259,6 +2270,7 @@ window.STGraphXI18nBundles = {
     "expr.help.nrows": "The number of matrix rows. For an agent population it matches the number of agents. Example: `nrows(agents)`.",
     "expr.help.or": "Boolean operator equivalent to ||. Example: a or b.",
     "expr.help.piecewise": "Signal defined by control points with linear interpolation. cx and cy are numeric vectors of the same length, with at least two items; cx must be strictly increasing. x can be a scalar, vector, or matrix. Outside the cx interval it returns the nearest endpoint value. Example: piecewise([0,2,5], [0,10,4], time).",
+    "expr.help.pi": "The pi constant, approximately `3.141592653589793`. Example: `2*pi`.",
     "expr.help.poisson": "Poisson distribution with rate; rate defaults to 1. If x is omitted it samples a value. With mode=0 it computes the probability mass, with mode=1 the cdf, with mode=2 the discrete quantile. Examples: poisson() ; poisson([4], 2, 0).",
     "expr.help.powerLaw": "Continuous power-law distribution: `alpha` must be greater than `1`; `xmin` is optional and defaults to `1`. If x is omitted it samples a value. With mode=0 it computes the pdf, with mode=1 the cdf, with mode=2 the icdf. Examples: powerLaw([2.5]) ; powerLaw([2.5, 3], 4, 0) ; powerLaw([2.5, 3], 0.5, 2).",
     "expr.help.pos": "Positive part of x: x if positive, otherwise 0. It also operates element by element on vectors and matrices. Example: `pos(-2) -> 0`.",
@@ -2514,9 +2526,11 @@ window.STGraphXI18nBundles = {
     "widget.autoOption": "auto",
     "widget.axisLimitsLabel": "Axis limits x,y",
     "widget.axisXLabel": "X-axis label",
+    "widget.axisXLogScale": "Logarithmic X",
     "widget.axisXMax": "X max",
     "widget.axisXMin": "X min",
     "widget.axisYLabel": "Y-axis label",
+    "widget.axisYLogScale": "Logarithmic Y",
     "widget.axisYMax": "Y max",
     "widget.axisYMin": "Y min",
     "widget.binaryFalseLabel": "Text for 0",
@@ -2674,6 +2688,9 @@ window.STGraphXI18nBundles = {
     "widget.sliderMax": "Max",
     "widget.sliderMin": "Min",
     "widget.sliderRangeLabel": "Range",
+    "widget.sliderOrientation": "Orientation",
+    "widget.sliderOrientation.horizontal": "Horizontal",
+    "widget.sliderOrientation.vertical": "Vertical",
     "widget.sliderSourceLabel": "Node",
     "widget.sliderStep": "Step",
     "widget.sliderTitle": "Slider {id}",
@@ -2706,7 +2723,7 @@ window.STGraphXI18nBundles = {
     "hint.edge.2": "Drag point: move it.",
     "hint.edge.3": "Double-click point: remove it.",
     "hint.edge.4": "Drag from the center of a node to another node to create edges.",
-    "hint.textFormatting": "You can use simple HTML such as <b>, <i>, <u>, <br>, <p> and inline styles for color, background, alignment, and text size.",
+    "hint.textFormatting": "Use Markdown: # headings, **bold**, *italic*, lists, and links. LaTex formulas can be enclosed in $...$ or $$...$$.",
     "status.alreadySaved": "No changes to save.",
     "status.breakpointHit": "Breakpoint hit at t = {time}.",
     "status.cancelOp": "Current operation canceled.",
@@ -2962,9 +2979,11 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.axisXMax": "Upper limit of the X axis. Enter a number or a scalar variable, for example borders[1]; leave blank to calculate it automatically.",
     "tooltip.widget.axisXMin": "Lower limit of the X axis. Enter a number or a scalar variable, for example borders[0]; leave blank to calculate it automatically.",
     "tooltip.widget.axisXLabel": "Text shown below the X axis. Leave blank to show no label.",
+    "tooltip.widget.axisXLogScale": "Uses a base-10 logarithmic scale. Non-positive values are not displayed.",
     "tooltip.widget.axisYMax": "Upper limit of the Y axis. Enter a number or a scalar variable, for example borders[1]; leave blank to calculate it automatically.",
     "tooltip.widget.axisYMin": "Lower limit of the Y axis. Enter a number or a scalar variable, for example borders[0]; leave blank to calculate it automatically.",
     "tooltip.widget.axisYLabel": "Text shown beside the Y axis. Leave blank to show no label.",
+    "tooltip.widget.axisYLogScale": "Uses a base-10 logarithmic scale. Non-positive values are not displayed.",
     "tooltip.widget.visualizedLabel": "Name shown in the legend for this pair. Leave blank to use the automatic name.",
     "tooltip.widget.binaryFalseLabel": "Text overlaid on the widget when the Boolean value is 0 or false. Leave blank to show no text.",
     "tooltip.widget.binaryTrueLabel": "Text overlaid on the widget when the Boolean value is 1 or true. Leave blank to show no text.",
@@ -3035,7 +3054,8 @@ window.STGraphXI18nBundles = {
     "tooltip.widget.sliderMax": "Maximum value selectable with the slider.",
     "tooltip.widget.sliderMin": "Minimum value selectable with the slider.",
     "tooltip.widget.sliderRange": "Defines the slider minimum, increment, and maximum value.",
-    "tooltip.widget.sliderStep": "Increment applied when moving the slider. When the slider is selected, Arrow Up and Arrow Down increase or decrease its value by one step.",
+    "tooltip.widget.sliderOrientation": "Displays the slider horizontally or vertically.",
+    "tooltip.widget.sliderStep": "Increment applied when moving the slider. When the slider is selected, Arrow Up/Right and Arrow Down/Left increase or decrease its value by one step.",
     "tooltip.widget.tableAlign": "Horizontal alignment of text in table cells. It is the general setting when an individual column does not specify its own.",
     "tooltip.widget.tableColumn": "Node or system variable displayed in this column.",
     "tooltip.widget.tableColumnProperties": "Opens the properties specific to this column.",
@@ -5150,6 +5170,7 @@ window.STGraphXI18nBundles = {
 
       // Time and state
       dt: { kind: "variable", signature: "dt", descriptionKey: "expr.help.dt" },
+      pi: { kind: "variable", signature: "pi", descriptionKey: "expr.help.pi", insertText: "pi" },
       t0: { kind: "variable", signature: "t0", descriptionKey: "expr.help.t0" },
       t1: { kind: "variable", signature: "t1", descriptionKey: "expr.help.t1" },
       this: { kind: "variable", signature: "this", descriptionKey: "expr.help.this" },
@@ -7853,7 +7874,7 @@ window.STGraphXI18nBundles = {
   }
 
   function isGlobalParameterNode(node) {
-    return (isParameterNode(node) || String(node?.shape || "") === "ellipse") && Boolean(node?.global);
+    return ["rect", "ellipse", "diamond"].includes(String(node?.shape || "")) && Boolean(node?.global);
   }
 
   function hasExternalValue(node) {
@@ -7919,6 +7940,12 @@ window.STGraphXI18nBundles = {
     const getGlobalParameterResult = (globalNode) => {
       if (!globalNode) {
         return null;
+      }
+      if (isStateNode(globalNode)) {
+        const value = resolvedStateValue(globalNode);
+        return globalNode.computedError || value === null || value === undefined
+          ? { ok: false, reason: globalNode.computedError || "dependency" }
+          : { ok: true, value };
       }
       if (hasExternalValue(globalNode)) {
         return fixedResults.get(globalNode.id) || null;
@@ -8548,7 +8575,7 @@ window.STGraphXI18nBundles = {
             name: typeof n.name === "string" ? n.name : t("node.defaultName", { id: n.id }),
             input: shape === "ellipse" ? Boolean(n.input) : false,
             output: Boolean(n.output),
-            global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
+            global: shape !== "submodel" ? Boolean(n.global) : false,
             shape,
             x: Number.isFinite(Number(n.x)) ? Number(n.x) : 200,
             y: Number.isFinite(Number(n.y)) ? Number(n.y) : 200,
@@ -9214,7 +9241,11 @@ window.STGraphXI18nBundles = {
           },
         };
         globalParameterNodesForModel(model, node.id).forEach((depNode) => {
-          if (!depNode.computedError) {
+          if (isStateNode(depNode)) {
+            context[depNode.name] = stateValueOverrides instanceof Map && stateValueOverrides.has(depNode.id)
+              ? stateValueOverrides.get(depNode.id)
+              : depNode.computedValue;
+          } else if (!depNode.computedError) {
             context[depNode.name] = depNode.computedValue;
           }
         });
@@ -11640,6 +11671,7 @@ window.STGraphXI18nBundles = {
         : null,
       tableScrolling: widget?.tableScrolling === "first" ? "first" : "last",
       xMin: widget?.xMin ?? null, xMax: widget?.xMax ?? null, yMin: widget?.yMin ?? null, yMax: widget?.yMax ?? null,
+      xLogScale: widget?.xLogScale === true, yLogScale: widget?.yLogScale === true,
       showAxes: widget?.showAxes !== false,
       tableColumnOptions: Object.fromEntries(Object.entries(widget?.tableColumnOptions || {}).map(([name, options]) => [String(name), {
         label: String(options?.label ?? "").trim(),
@@ -11666,6 +11698,7 @@ window.STGraphXI18nBundles = {
       min: Number.isFinite(Number(widget?.min)) ? Number(widget.min) : 0,
       max: Number.isFinite(Number(widget?.max)) ? Number(widget.max) : 100,
       step: Number.isFinite(Number(widget?.step)) ? Number(widget.step) : 1,
+      orientation: widget?.orientation === "vertical" ? "vertical" : "horizontal",
       value: widget?.type === "button"
         ? Boolean(widget?.value)
         : (widget?.type === "dpad" && [0, 1, 2, 3, 4].includes(Number(widget?.value)) ? Number(widget.value) : (Number.isFinite(Number(widget?.value)) ? Number(widget.value) : 0)),
@@ -11852,8 +11885,33 @@ window.STGraphXI18nBundles = {
   }
 
   function canvasTextDisplayHtml(item) {
-    const html = String(item?.html ?? "");
-    return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "");
+    if (typeof item?.markdown !== "string") {
+      const html = String(item?.html ?? "");
+      return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "");
+    }
+    const escape = (value) => String(value ?? "")
+      .replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
+    const math = [];
+    const stash = (formula, display) => {
+      const token = `\u0000M${math.length}\u0000`;
+      let rendered = escape(formula)
+        .replace(/\\(pi|alpha|beta|gamma|delta|theta|lambda|mu|sigma|phi|omega)/gu, (_match, name) => ({ pi: "π", alpha: "α", beta: "β", gamma: "γ", delta: "δ", theta: "θ", lambda: "λ", mu: "μ", sigma: "σ", phi: "φ", omega: "ω" })[name])
+        .replace(/\^\{([^{}]*)\}/gu, "<sup>$1</sup>").replace(/_\{([^{}]*)\}/gu, "<sub>$1</sub>");
+      math.push(`<span class="latex${display ? " latex-display" : ""}">${rendered}</span>`);
+      return token;
+    };
+    const source = String(item.markdown)
+      .replace(/\$\$([\s\S]+?)\$\$/gu, (_match, formula) => stash(formula, true))
+      .replace(/\$([^$\n]+?)\$/gu, (_match, formula) => stash(formula, false));
+    const inline = (value) => escape(value)
+      .replace(/\*\*([^*]+)\*\*/gu, "<strong>$1</strong>")
+      .replace(/(?<!\*)\*([^*]+)\*(?!\*)/gu, "<em>$1</em>")
+      .replace(/\u0000M(\d+)\u0000/gu, (_match, index) => math[Number(index)] || "");
+    return source.split(/\r?\n/gu).filter((line) => line.trim()).map((line) => {
+      const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
+      if (heading) return `<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`;
+      return `<p>${inline(line)}</p>`;
+    }).join("");
   }
 
   function chartLineDash(lineStyle) {
@@ -11881,10 +11939,12 @@ window.STGraphXI18nBundles = {
     const showAxes = options.showAxes !== false;
     if (showAxes) { ctx.strokeStyle = "#d7e1eb"; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, width - 1, height - 1); }
 
+    const xLogScale = options.xLogScale === true;
+    const yLogScale = options.yLogScale === true;
     const series = pairs
       .map((pair) => ({
         ...pair,
-        points: Array.isArray(pair.points) ? pair.points.filter((pt) => Number.isFinite(pt?.x) && Number.isFinite(pt?.y)) : [],
+        points: Array.isArray(pair.points) ? pair.points.filter((pt) => Number.isFinite(pt?.x) && Number.isFinite(pt?.y) && (!xLogScale || pt.x > 0) && (!yLogScale || pt.y > 0)) : [],
       }))
       .filter((pair) => pair.points.length > 0);
     if (!series.length) {
@@ -11907,19 +11967,23 @@ window.STGraphXI18nBundles = {
     });
     const limit = (value) => Number.isFinite(Number(value)) ? Number(value) : null;
     const xMin = limit(options.xMin); const xMax = limit(options.xMax); const yMin = limit(options.yMin); const yMax = limit(options.yMax);
-    if ((xMin ?? minX) < (xMax ?? maxX)) { minX = xMin ?? minX; maxX = xMax ?? maxX; }
-    if ((yMin ?? minY) < (yMax ?? maxY)) { minY = yMin ?? minY; maxY = yMax ?? maxY; }
+    const boundedMinX = xMin != null && (!xLogScale || xMin > 0) ? xMin : minX;
+    const boundedMaxX = xMax != null && (!xLogScale || xMax > 0) ? xMax : maxX;
+    const boundedMinY = yMin != null && (!yLogScale || yMin > 0) ? yMin : minY;
+    const boundedMaxY = yMax != null && (!yLogScale || yMax > 0) ? yMax : maxY;
+    if (boundedMinX < boundedMaxX) { minX = boundedMinX; maxX = boundedMaxX; }
+    if (boundedMinY < boundedMaxY) { minY = boundedMinY; maxY = boundedMaxY; }
     if (minX === maxX) {
-      minX -= 1;
-      maxX += 1;
+      if (xLogScale) { minX /= 10; maxX *= 10; } else { minX -= 1; maxX += 1; }
     }
     if (minY === maxY) {
-      minY -= 1;
-      maxY += 1;
+      if (yLogScale) { minY /= 10; maxY *= 10; } else { minY -= 1; maxY += 1; }
     }
     const pad = showAxes ? 18 : 8;
-    const sx = (width - pad * 2) / (maxX - minX);
-    const sy = (height - pad * 2) / (maxY - minY);
+    const mapX = (value) => xLogScale ? Math.log10(value) : value;
+    const mapY = (value) => yLogScale ? Math.log10(value) : value;
+    const sx = (width - pad * 2) / (mapX(maxX) - mapX(minX));
+    const sy = (height - pad * 2) / (mapY(maxY) - mapY(minY));
     const chartHitTargets = [];
 
     if (showAxes) { ctx.strokeStyle = "#9fb0c0"; ctx.beginPath(); ctx.moveTo(pad, height - pad); ctx.lineTo(width - pad, height - pad); ctx.moveTo(pad, pad); ctx.lineTo(pad, height - pad); ctx.stroke(); }
@@ -11932,8 +11996,8 @@ window.STGraphXI18nBundles = {
         ctx.save(); ctx.globalAlpha = pair.lineAlpha == null ? 1 : pair.lineAlpha;
         ctx.beginPath();
         pair.points.forEach((pt, idx) => {
-          const x = pad + (pt.x - minX) * sx;
-          const y = height - pad - (pt.y - minY) * sy;
+          const x = pad + (mapX(pt.x) - mapX(minX)) * sx;
+          const y = height - pad - (mapY(pt.y) - mapY(minY)) * sy;
           if (idx === 0) {
             ctx.moveTo(x, y);
           } else {
@@ -11947,9 +12011,12 @@ window.STGraphXI18nBundles = {
           const end = pair.points[index];
           chartHitTargets.push({
             kind: "line",
-            x1: pad + (start.x - minX) * sx, y1: height - pad - (start.y - minY) * sy,
-            x2: pad + (end.x - minX) * sx, y2: height - pad - (end.y - minY) * sy,
-            valueAt: (ratio) => ({ x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio }),
+            x1: pad + (mapX(start.x) - mapX(minX)) * sx, y1: height - pad - (mapY(start.y) - mapY(minY)) * sy,
+            x2: pad + (mapX(end.x) - mapX(minX)) * sx, y2: height - pad - (mapY(end.y) - mapY(minY)) * sy,
+            valueAt: (ratio) => ({
+              x: xLogScale ? 10 ** (Math.log10(start.x) + (Math.log10(end.x) - Math.log10(start.x)) * ratio) : start.x + (end.x - start.x) * ratio,
+              y: yLogScale ? 10 ** (Math.log10(start.y) + (Math.log10(end.y) - Math.log10(start.y)) * ratio) : start.y + (end.y - start.y) * ratio,
+            }),
           });
         }
       }
@@ -11961,8 +12028,8 @@ window.STGraphXI18nBundles = {
           ? pair.points
           : [pair.points[pair.points.length - 1]].filter(Boolean);
         pointsToDraw.forEach((pt) => {
-          const x = pad + (pt.x - minX) * sx;
-          const y = height - pad - (pt.y - minY) * sy;
+          const x = pad + (mapX(pt.x) - mapX(minX)) * sx;
+          const y = height - pad - (mapY(pt.y) - mapY(minY)) * sy;
           chartHitTargets.push({ kind: "point", x, y, radius: Math.max(7, (pair.pointSize || 2) + 4), value: pt });
           ctx.fillStyle = pair.pointColor || pair.color || "#2d7ff9";
           ctx.beginPath();
@@ -12667,6 +12734,12 @@ window.STGraphXI18nBundles = {
             gap: 6px;
             align-items: center;
           }
+          .input-wrap.slider-vertical { height:100%; display:grid; justify-items:center; }
+          .input-wrap.slider-vertical .slider-range-line { height:100%; grid-template-columns:auto 1fr 76px; grid-template-rows:1fr; }
+          .input-wrap.slider-vertical .slider-bound-min { grid-column:1; align-self:end; }
+          .input-wrap.slider-vertical .slider-bound-max { grid-column:1; align-self:start; }
+          .input-wrap.slider-vertical input[type="range"] { grid-column:2; justify-self:center; }
+          .input-wrap.slider-vertical .slider-widget-number { grid-column:3; }
           .slider-bound {
             font-size: 0.85em;
             color: #4e6072;
@@ -12686,6 +12759,10 @@ window.STGraphXI18nBundles = {
             width: 100%; margin: 0; min-height: 20px; height: 20px; padding: 0;
             appearance: none; -webkit-appearance: none; border-radius: 999px;
             background: linear-gradient(to right, #1681df 0 var(--slider-progress, 0%), #d5dce3 var(--slider-progress, 0%) 100%) center / 100% 6px no-repeat;
+          }
+          .input-wrap input[type="range"].vertical {
+            width:20px; height:100%; min-height:72px; writing-mode:vertical-lr; direction:rtl;
+            background:linear-gradient(to top,#1681df 0 var(--slider-progress,0%),#d5dce3 var(--slider-progress,0%) 100%) center / 6px 100% no-repeat;
           }
           .input-wrap input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: transparent; }
           .input-wrap input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 50%; background: #1681df; }
@@ -12817,6 +12894,25 @@ window.STGraphXI18nBundles = {
           .canvas-text-content h2:last-child,
           .canvas-text-content h3:last-child {
             margin-bottom: 0;
+          }
+          .canvas-text-content .latex {
+            font-family: "Times New Roman", Times, serif;
+            white-space: nowrap;
+          }
+          .canvas-text-content .latex-display {
+            display: block;
+            margin: 0.3em 0;
+            text-align: center;
+          }
+          .canvas-text-content .latex-fraction {
+            display: inline-grid;
+            grid-template-rows: auto auto;
+            vertical-align: middle;
+            text-align: center;
+            line-height: 1.05;
+          }
+          .canvas-text-content .latex-fraction > :first-child {
+            border-bottom: 1px solid currentColor;
           }
           .empty {
             color: #70859b;
@@ -12989,7 +13085,7 @@ window.STGraphXI18nBundles = {
         deepClone: runtimeShared.deepClone,
         localFunctionsForSemantics: (model) => Array.isArray(model?.localFunctions) ? model.localFunctions : [],
         globalParameterNodesForModel: (model, targetNodeId = null) => (model?.nodes || []).filter((node) =>
-          (node?.shape === "diamond" || node?.shape === "ellipse") && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
+          ["diamond", "ellipse", "rect"].includes(node?.shape) && node.global === true && (targetNodeId == null || node.id !== targetNodeId)),
         referencedGlobalParameterNodesForTarget: (model, targetNode, fieldKey = "value") => {
           if (!targetNode) {
             return [];
@@ -12999,7 +13095,7 @@ window.STGraphXI18nBundles = {
             : String(targetNode.valueExpression ?? "");
           const refs = collectExpressionIdentifierReferences(expr);
           return (model?.nodes || []).filter((node) =>
-            (node?.shape === "diamond" || node?.shape === "ellipse")
+            ["diamond", "ellipse", "rect"].includes(node?.shape)
             && node.global === true
             && node.id !== targetNode?.id
             && refs.has(String(node.name ?? "")));
@@ -14395,11 +14491,13 @@ window.STGraphXI18nBundles = {
       if (widget.type === "slider") {
         const wrap = document.createElement("div");
         wrap.className = "input-wrap";
+        wrap.classList.toggle("slider-vertical", widget.orientation === "vertical");
         const minLabel = document.createElement("span");
         minLabel.className = "slider-bound slider-bound-min";
         minLabel.textContent = formatNumberValue(execution, Number(widget.min));
         const range = document.createElement("input");
         range.type = "range";
+        range.classList.toggle("vertical", widget.orientation === "vertical");
         range.min = String(widget.min);
         range.max = String(widget.max);
         range.step = String(widget.step);

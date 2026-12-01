@@ -139,6 +139,7 @@
             <button id="eightTupleBtn" class="menu-command" type="button" data-title-i18n="tooltip.menu.help.eightTuple"><span data-i18n="menu.help.eightTuple"></span></button>
             <button id="analyzeModelBtn" class="menu-command" type="button" data-title-i18n="tooltip.menu.help.analyze"><span data-i18n="menu.help.analyze"></span></button>
             <button id="examplesHelpBtn" class="menu-command" type="button" data-title-i18n="tooltip.menu.help.examples"><span data-i18n="menu.help.examples"></span></button>
+            <button id="socraticTutorBtn" class="menu-command" type="button"><span data-i18n="menu.help.tutor"></span></button>
             <button id="aboutAppBtn" class="menu-command" type="button" data-title-i18n="tooltip.menu.help.about"><span data-i18n="menu.help.about"></span></button>
           </div>
         </div>
@@ -393,7 +394,7 @@
                   </div>
                 </div>
                 <div class="hint" data-i18n="hint.textFormatting"></div>
-                <label for="textHtmlInput" data-i18n="label.textHtml"></label>
+                <label for="textHtmlInput" data-i18n="label.textMarkdown"></label>
                 <textarea id="textHtmlInput" class="panel-textarea"></textarea>
               </div>
             </div>
@@ -930,11 +931,12 @@
             <button type="button" class="small-btn text-tool-btn" data-text-tool="p">P</button>
             <button type="button" class="small-btn text-tool-btn" data-text-tool="b"><strong>B</strong></button>
             <button type="button" class="small-btn text-tool-btn" data-text-tool="i"><em>I</em></button>
-            <button type="button" class="small-btn text-tool-btn" data-text-tool="u"><u>U</u></button>
+            <button type="button" class="small-btn text-tool-btn" data-text-tool="u">S</button>
             <button type="button" class="small-btn text-tool-btn" data-text-tool="ul">UL</button>
             <button type="button" class="small-btn text-tool-btn" data-text-tool="ol">OL</button>
             <button type="button" class="small-btn text-tool-btn" data-text-tool="li">LI</button>
-            <button type="button" class="small-btn text-tool-btn" data-text-tool="br">BR</button>
+            <button type="button" class="small-btn text-tool-btn" data-text-tool="latex">LaTex</button>
+            <button type="button" class="small-btn text-tool-btn" data-text-tool="br">↵</button>
             <button type="button" class="small-btn text-tool-btn" data-text-tool="hr">HR</button>
           </div>
           <textarea id="textEditorInput" class="text-editor-textarea"></textarea>
@@ -942,6 +944,43 @@
         <div class="modal-actions">
           <button id="textEditorDismissBtn" type="button" data-i18n="action.close"></button>
         </div>
+      </div>
+    </div>
+    <div id="chatbotModal" class="modal-backdrop modal-modeless hidden">
+      <div class="modal-card chatbot-card" role="dialog" aria-modal="false" aria-labelledby="chatbotTitle">
+        <div class="modal-head">
+          <h3 id="chatbotTitle" data-i18n="chatbot.title"></h3>
+          <button id="chatbotCloseBtn" class="icon-btn modal-close-btn" type="button" data-i18n-aria-label="aria.close">×</button>
+        </div>
+        <label for="chatbotApiKeyInput" data-i18n="chatbot.apiKey"></label>
+        <input id="chatbotApiKeyInput" type="password" autocomplete="off" data-i18n-placeholder="chatbot.apiKeyPlaceholder" />
+        <div class="chatbot-model-controls">
+          <div class="chatbot-control-field">
+            <label for="chatbotModelInput" data-i18n="chatbot.model"></label>
+            <select id="chatbotModelInput">
+              <option value="gpt-6-luna" data-i18n="chatbot.model.luna"></option>
+              <option value="gpt-6.1-terra" data-i18n="chatbot.model.terra"></option>
+              <option value="gpt-6.1-sol" data-i18n="chatbot.model.sol"></option>
+            </select>
+          </div>
+          <div class="chatbot-control-field">
+            <label for="chatbotResponseLengthInput" data-i18n="chatbot.responseLength"></label>
+            <select id="chatbotResponseLengthInput">
+              <option value="short" data-i18n="chatbot.responseLength.short"></option>
+              <option value="medium" selected data-i18n="chatbot.responseLength.medium"></option>
+              <option value="long" data-i18n="chatbot.responseLength.long"></option>
+            </select>
+          </div>
+        </div>
+        <div id="chatbotMessages" class="chatbot-messages" aria-live="polite"></div>
+        <label for="chatbotQuestionInput" data-i18n="chatbot.question"></label>
+        <textarea id="chatbotQuestionInput" class="panel-textarea" rows="4" data-i18n-placeholder="chatbot.questionPlaceholder"></textarea>
+        <div class="modal-actions">
+          <button id="chatbotNewBtn" type="button" data-i18n="chatbot.new"></button>
+          <button id="chatbotPdfBtn" type="button" data-i18n="chatbot.pdf"></button>
+          <button id="chatbotSendBtn" type="button" data-i18n="chatbot.send"></button>
+        </div>
+        <div id="chatbotResizeHandle" class="chatbot-resize-handle" aria-hidden="true"></div>
       </div>
     </div>
     <div id="expressionEditorSwitchModal" class="modal-backdrop hidden">

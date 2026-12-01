@@ -122,5 +122,14 @@ assert.equal(
   context.window.GraphSemantics.evaluateValueExpression("exp(-(2-5)^2/(2*3^2))").value,
   Math.exp(-0.5),
 );
+assert.equal(context.window.GraphSemantics.evaluateValueExpression("2*pi").value, 2 * Math.PI);
+assert.equal(context.window.GraphFunctions.expressionDocs.variables.pi.insertText, "pi");
+assert.equal(context.window.GraphSemantics.evaluateValueExpression("timeD * 2", { timeD: 3 }).value, 6);
+assert.equal(context.window.GraphFunctions.expressionDocs.functions["#"].signature, "left # right");
+const globalStateStep = context.window.GraphSemantics.evaluateStatefulGraphStep([
+  { id: 1, name: "stock", shape: "rect", global: true, computedValue: 3, computedError: "", valueExpression: "0" },
+  { id: 2, name: "derived", shape: "ellipse", global: false, computedValue: null, computedError: "", valueExpression: "stock + 1" },
+], []);
+assert.equal(globalStateStep.algebraic.find((entry) => entry.id === 2).result.value, 4);
 assert.equal(context.window.GraphSemantics.isFunctionName("pos"), true);
 console.log("graph-functions.test.js: ok");

@@ -58,7 +58,7 @@
             name: typeof n.name === "string" ? n.name : t("node.defaultName", { id: n.id }),
             input: shape === "ellipse" ? Boolean(n.input) : false,
             output: Boolean(n.output),
-            global: (shape === "diamond" || shape === "ellipse") ? Boolean(n.global) : false,
+            global: shape !== "submodel" ? Boolean(n.global) : false,
             shape,
             x: Number.isFinite(Number(n.x)) ? Number(n.x) : 200,
             y: Number.isFinite(Number(n.y)) ? Number(n.y) : 200,
@@ -187,6 +187,7 @@
         t0: Number(rootExecution.t0),
         t1: Number(rootExecution.t1),
         dt: Number(rootExecution.dt),
+        timeD: Number(rootExecution.dt),
         getModelProperty: (key, fallback = null) => {
           const name = String(key ?? "");
           const found = model.properties.find((prop) => String(prop?.key ?? "") === name);
@@ -724,7 +725,11 @@
           },
         };
         globalParameterNodesForModel(model, node.id).forEach((depNode) => {
-          if (!depNode.computedError) {
+          if (isStateNode(depNode)) {
+            context[depNode.name] = stateValueOverrides instanceof Map && stateValueOverrides.has(depNode.id)
+              ? stateValueOverrides.get(depNode.id)
+              : depNode.computedValue;
+          } else if (!depNode.computedError) {
             context[depNode.name] = depNode.computedValue;
           }
         });

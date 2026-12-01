@@ -196,7 +196,7 @@
     notePopover.style.top = `${below + popoverBounds.height <= window.innerHeight - 16 ? below : Math.max(16, bounds.top - popoverBounds.height - 10)}px`;
   }
 
-  async function loadChapter(chapter) {
+  async function loadChapter(chapter, section = "") {
     if (!chapter) return;
     content.innerHTML = '<p class="book-loading">Caricamento del capitolo…</p>';
     try {
@@ -208,7 +208,9 @@
       typesetMath();
       history.replaceState(null, "", `#${chapter.id}`);
       content.focus({ preventScroll: true });
-      window.scrollTo({ top: 0, behavior: "auto" });
+      const target = section ? document.getElementById(section) : null;
+      if (target) target.scrollIntoView({ behavior: "auto", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "auto" });
       sidebar.classList.remove("is-open");
       menuButton?.setAttribute("aria-expanded", "false");
     } catch (error) {
@@ -235,5 +237,7 @@
   window.addEventListener("hashchange", () => void loadChapter(chapters.find((chapter) => chapter.id === location.hash.slice(1)) || chapters[0]));
   window.addEventListener("load", typesetMath);
   renderNavigation();
-  void loadChapter(chapters.find((chapter) => chapter.id === location.hash.slice(1)) || chapters[0]);
+  const launchParams = new URLSearchParams(location.search);
+  const requestedChapter = launchParams.get("chapter") || location.hash.slice(1);
+  void loadChapter(chapters.find((chapter) => chapter.id === requestedChapter) || chapters[0], launchParams.get("section") || "");
 })();

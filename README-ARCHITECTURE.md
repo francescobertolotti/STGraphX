@@ -1,6 +1,6 @@
 # DSGraph: Readme tecnico
 
-versione 8 ottobre 2026
+versione 1 dicembre 2026
 
 Copyright (c) 2026 Luca Mari
 

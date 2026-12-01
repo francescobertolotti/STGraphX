@@ -1945,6 +1945,8 @@
 
       // Time and state
       dt: { kind: "variable", signature: "dt", descriptionKey: "expr.help.dt" },
+      timeD: { kind: "variable", signature: "timeD", descriptionKey: "expr.help.timeD" },
+      pi: { kind: "variable", signature: "pi", descriptionKey: "expr.help.pi", insertText: "pi" },
       t0: { kind: "variable", signature: "t0", descriptionKey: "expr.help.t0" },
       t1: { kind: "variable", signature: "t1", descriptionKey: "expr.help.t1" },
       this: { kind: "variable", signature: "this", descriptionKey: "expr.help.this" },
@@ -1981,6 +1983,8 @@
 
       // Array functions
       append: { kind: "array", signature: "append(vector, value|vector) | append(value, vector) | append(matrix, rowVector)", descriptionKey: "expr.help.append", insertText: "append()", cursorOffset: 7 },
+      "#": { kind: "array", signature: "left # right", descriptionKey: "expr.help.concatOperator", insertText: " # ", cursorOffset: 3 },
+      "##": { kind: "array", signature: "count ## vector | vector ## count", descriptionKey: "expr.help.deconcatOperator", insertText: " ## ", cursorOffset: 4 },
       appendRow: { kind: "array", signature: "appendRow(matrix, row[, position])", descriptionKey: "expr.help.appendRow", insertText: "appendRow()", cursorOffset: 10 },
       argmax: { kind: "array", signature: "argmax(vector|matrix)", descriptionKey: "expr.help.argmax", insertText: "argmax()", cursorOffset: 7 },
       argmin: { kind: "array", signature: "argmin(vector|matrix)", descriptionKey: "expr.help.argmin", insertText: "argmin()", cursorOffset: 7 },

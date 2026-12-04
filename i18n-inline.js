@@ -8,7 +8,7 @@
 
 window.STGraphXAppMeta = {
   author: "Luca Mari (original work); Francesco Bertolotti (modifications)",
-  releaseDate: "2026.10.08",
+  releaseDate: "2026.12.04",
   license: "MPL-2.0",
   copyright: "Original work Copyright (c) 2026 Luca Mari; Modifications and additional features Copyright (c) 2026 Francesco Bertolotti",
 };

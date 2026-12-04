@@ -1,6 +1,6 @@
 # DSGraph - Riferimento rapido alle funzioni
 
-Generato automaticamente da `i18n-inline.js` e `graph-functions.js` (release 2026.10.08).
+Generato automaticamente da `i18n-inline.js` e `graph-functions.js` (release 2026.12.04).
 
 Rigenerare con `npm run docs:functions`.
 

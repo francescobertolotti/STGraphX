@@ -4071,8 +4071,10 @@ async function askSocraticTutor() {
       modelName: chatbotModelInput?.value || "gpt-6-luna",
       responseLength: chatbotResponseLengthInput?.value || "medium",
     };
-    const result = typeof window.STGraphXChatbot?.ask === "function"
-      ? await window.STGraphXChatbot.ask(payload)
+    const result = window.DSGraphOpenaiSession?.useDirectRequest(apiKey)
+      ? await window.DSGraphOpenaiSession.ask(payload)
+      : typeof window.STGraphXChatbot?.ask === "function"
+        ? await window.STGraphXChatbot.ask(payload)
       : await fetch("/api/chatbot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
         .then(async (response) => {
           const raw = await response.text();
@@ -16212,19 +16214,14 @@ saveOpenaiApiKeyBtn?.addEventListener("click", async () => {
     setStatus("Enter an OpenAI API key before saving it.", true);
     return;
   }
-  saveOpenaiApiKeyBtn.disabled = true;
   try {
-    const response = await fetch("/api/secrets/openai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    setStatus("OpenAI API key saved for this local session.", false);
-  } catch (_error) {
-    setStatus("Unable to save the OpenAI API key. Restart the local DSGraph server and try again.", true);
-  } finally {
-    saveOpenaiApiKeyBtn.disabled = false;
+    window.DSGraphOpenaiSession.saveKey(key);
+    // Keep a mask in the field without retaining a second plaintext copy in the DOM.
+    openaiApiKeyInput.value = "";
+    openaiApiKeyInput.placeholder = "••••••••••••••••";
+    setStatus("OpenAI API key saved for this session. Reloading the page clears it.", false);
+  } catch (error) {
+    setStatus(String(error?.message || "Unable to save the OpenAI API key."), true);
   }
 });
 

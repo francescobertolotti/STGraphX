@@ -557,7 +557,7 @@
         </div>
         <div class="help-intro" data-i18n="dataLinks.intro"></div>
         <div id="dataLinksList" class="data-links-list"></div>
-        <label for="openaiApiKeyInput">OpenAI API key (kept only for this local session)</label><input id="openaiApiKeyInput" type="password" autocomplete="off" />
+        <label for="openaiApiKeyInput">OpenAI API key (kept in memory until this page is reloaded)</label><input id="openaiApiKeyInput" type="password" autocomplete="off" />
         <div class="modal-actions">
           <button id="addLinkedDataBtn" type="button" data-i18n="dataLinks.addData"></button>
           <button id="saveOpenaiApiKeyBtn" type="button">Save API key</button>
@@ -1001,6 +1001,8 @@
 
     <script src="vendor/xlsx/xlsx.full.min.js"></script>
     <script src="read-data.js"></script>
+    <script src="chatbot-service.js"></script>
+    <script src="openai-session.js"></script>
     <script src="decision-model.js"></script>
     <script src="graph-functions.js"></script>
     <script src="semantic.js"></script>

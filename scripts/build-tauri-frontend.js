@@ -16,6 +16,9 @@ const files = [
   "styles.css",
   "read-data.js",
   "app.js",
+  "decision-model.js",
+  "chatbot-service.js",
+  "openai-session.js",
   "widgets.js",
   "semantic.js",
   "graph-functions.js",
@@ -37,7 +40,7 @@ const files = [
   "icon.png",
   "icon.ico",
 ];
-const directories = ["examples", "help", "platform", "vendor"];
+const directories = ["examples", "help", "libro", "platform", "vendor"];
 
 async function copyFile(relativePath) {
   const source = path.join(root, relativePath);

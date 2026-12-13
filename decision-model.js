@@ -47,9 +47,15 @@
         },
       );
     }
-    const response = await fetch("/api/decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input: interpolate(config.input, values), questions: [question] }) });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || "Decision Model request failed");
+    const payload = { input: interpolate(config.input, values), questions: [question] };
+    let body;
+    if (global.DSGraphOpenaiSession?.useDirectRequest()) {
+      body = await global.DSGraphOpenaiSession.decisions(payload);
+    } else {
+      const response = await fetch("/api/decisions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Decision Model request failed");
+    }
     const answer = body.answers?.[0] || {};
     if (answer.type === "refusal") throw new Error("Decision Model request was refused");
     let value = config.resultType === "predicate"

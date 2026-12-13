@@ -45,9 +45,14 @@ definiscono devono quindi essere globali a loro volta.
 ## Decision model
 
 Un nodo **Decision model** (esagono) richiede una chiave OpenAI dell'utente.
-Nell'editor locale apri `File > Manage data links and secrets`, inseriscila e
-salvala: la chiave viene mantenuta solo nella memoria del server locale, non
-nel file del modello. Per lo sviluppo si può anche usare `OPENAI_API_KEY` in
+Apri `File > Manage data links and secrets`, inseriscila e salvala. Funziona
+anche sul sito statico GitHub Pages: la chiave resta solo in memoria nella pagina
+corrente ed è usata per richieste dirette a OpenAI, sia dai nodi Decision model
+sia dal tutor. Non viene salvata nel modello, nei cookie o nello storage del
+browser; ricaricando o chiudendo la pagina viene eliminata e va reinserita.
+Ogni utente inserisce la propria chiave. Il salvataggio non verifica la validità
+della chiave: eventuali errori di autenticazione vengono mostrati alla richiesta.
+Per lo sviluppo si può anche usare `OPENAI_API_KEY` in
 un file `.env.local` ignorato da Git. Il server va avviato con
 `npm run start:web`.
 

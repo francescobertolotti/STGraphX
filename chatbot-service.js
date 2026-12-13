@@ -3,10 +3,11 @@
  * The service receives a model snapshot but deliberately exposes no tools and
  * never writes to the model or the filesystem.
  */
-const fs = require("fs");
-const path = require("path");
+(function initChatbotService(global) {
 
 function readCorpus(root, folders = ["help", "libro"]) {
+  const fs = require("fs");
+  const path = require("path");
   const chunks = [];
   const walk = (directory) => {
     if (!fs.existsSync(directory)) return;
@@ -93,8 +94,9 @@ function responseOutputText(payload) {
     .trim();
 }
 
-function createChatbotService({ rootDir, apiKeyProvider }) {
-  const corpus = readCorpus(rootDir);
+function createChatbotService({ rootDir, apiKeyProvider, corpusProvider }) {
+  let corpus;
+  const getCorpus = () => corpus ||= corpusProvider ? Promise.resolve().then(corpusProvider) : Promise.resolve(readCorpus(rootDir));
   return {
     async ask({ question, history = [], model, apiKey = "", modelName = "gpt-6-luna", responseLength = "medium" } = {}) {
       const key = String(apiKey || apiKeyProvider?.() || "").trim();
@@ -102,7 +104,7 @@ function createChatbotService({ rootDir, apiKeyProvider }) {
       const prompt = String(question || "").trim();
       if (!prompt) throw new Error("Enter a question for the tutor.");
       if (!isTutorQuestionInScope(prompt, model)) return { outOfScope: true, answer: "", references: [] };
-      const references = relevantReferences(corpus, prompt, model);
+      const references = relevantReferences(await getCorpus(), prompt, model);
       const sources = references.map((item) => `[${item.source}${item.heading ? `, § ${item.heading}` : ""}]\n${item.text}`).join("\n\n");
       const formulaGuide = isFormulaQuestion(prompt) ? `\n\nSTEL FORMULA REFERENCE\n${STEL_GUIDE}` : "";
       const length = RESPONSE_LENGTHS[responseLength] || RESPONSE_LENGTHS.medium;
@@ -123,4 +125,7 @@ function createChatbotService({ rootDir, apiKeyProvider }) {
   };
 }
 
-module.exports = { createChatbotService, responseOutputText, isTutorQuestionInScope, isFormulaQuestion, RESPONSE_LENGTHS };
+const service = { createChatbotService, responseOutputText, isTutorQuestionInScope, isFormulaQuestion, RESPONSE_LENGTHS };
+if (typeof module !== "undefined" && module.exports) module.exports = service;
+else global.DSGraphChatbotService = service;
+})(globalThis);

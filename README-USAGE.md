@@ -70,6 +70,15 @@ Le chiamate dei nodi Decision model sono eseguite in parallelo prima della
 valutazione del resto del passo temporale; il loro risultato numerico può
 quindi essere usato dagli altri nodi nello stesso passo.
 
+## Anteprima iniziale e caricamento dei file collegati
+
+All'apertura di un modello, DSGraph attende il ripristino dei collegamenti ai
+dati, il caricamento dei sottomodelli (anche annidati) e la lettura dei file
+Excel/CSV dell'intero albero prima di calcolare l'anteprima a `t0`. La simulazione
+rimane pronta a partire dal tempo iniziale. I file mancanti o illeggibili vengono
+segnalati come problemi di caricamento; gli errori effettivi nelle formule restano
+visibili quando l'anteprima può essere calcolata.
+
 ## Definizione dei nodi prima dell'esecuzione
 
 In `Vista > Opzioni di visualizzazione`, la casella `Blocca l'esecuzione se non tutti i nodi sono definiti` è attiva per impostazione predefinita. Con la casella attiva, DSGraph evidenzia in rosso i nodi privi di una definizione valida e blocca l'esecuzione, mostrando nella barra superiore il primo nodo problematico e il motivo. Disattivandola, i nodi vuoti non sono evidenziati e il modello conserva il comportamento permissivo precedente.

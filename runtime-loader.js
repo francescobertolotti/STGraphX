@@ -64,13 +64,14 @@
       return referencedPaths;
     }
 
-    async function prepareReadDataCacheForModel(model) {
-      if (!model) {
+    async function prepareReadDataCacheForModel(model, isCurrent = () => true) {
+      if (!model || !isCurrent()) {
         return;
       }
       const referencedPaths = collectReadDataPathsForModel(model);
-      model.__readDataCache = Object.create(null);
+      const cache = Object.create(null);
       if (!referencedPaths.size) {
+        model.__readDataCache = cache;
         return;
       }
       let directoryHandle = null;
@@ -89,16 +90,21 @@
         } catch (_err) {
           throw new Error(`readData file is unavailable: ${relativePath}`);
         }
-        model.__readDataCache[relativePath] = await parseReadDataFile(file, relativePath, { workbook: true });
+        if (!isCurrent()) return;
+        cache[relativePath] = await parseReadDataFile(file, relativePath, { workbook: true });
+        if (!isCurrent()) return;
       }
+      // Publish only a complete cache, never a partially loaded workbook set.
+      model.__readDataCache = cache;
     }
 
-    async function prepareReadDataCachesForModelTree(model, visited = new Set()) {
-      if (!model || visited.has(model)) {
+    async function prepareReadDataCachesForModelTree(model, visited = new Set(), isCurrent = () => true) {
+      if (!model || visited.has(model) || !isCurrent()) {
         return;
       }
       visited.add(model);
-      await prepareReadDataCacheForModel(model);
+      await prepareReadDataCacheForModel(model, isCurrent);
+      if (!isCurrent()) return;
       if (
         typeof isSubmodelNode !== "function"
         || typeof normalizeSubmodelPath !== "function"
@@ -118,7 +124,7 @@
         if (!childModel) {
           continue;
         }
-        await prepareReadDataCachesForModelTree(childModel, visited);
+        await prepareReadDataCachesForModelTree(childModel, visited, isCurrent);
       }
     }
 

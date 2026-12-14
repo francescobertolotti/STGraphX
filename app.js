@@ -941,6 +941,7 @@ const submodelFileHandleCache = new Map();
 const submodelSourceCache = new Map();
 const linkedReadDataFileHandles = new Map();
 let modelLoadGeneration = 0;
+let initialModelPreparation = null;
 const READ_DATA_CALL_PATTERN = /\breadData\s*\(/;
 const READ_DATA_LITERAL_CALL_PATTERN = /\breadData\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
 function descriptionPropertyKey() {
@@ -5845,7 +5846,7 @@ async function copyExpressionAuxText(sourceEl, emptyKey = "expr.copy.empty") {
 }
 
 function expressionValuePreviewForEntry(entry) {
-  if (!entry) {
+  if (!entry || isInitialModelPreparationPending()) {
     return null;
   }
   const previewState = getExpressionPreviewInitializationState();
@@ -6356,6 +6357,10 @@ function buildExpressionPreviewEvaluation() {
 function refreshExpressionPreviewNow() {
   clearExpressionPreviewTimer();
   if (!expressionPreviewBox || !expressionPreviewValue) {
+    return;
+  }
+  if (isInitialModelPreparationPending()) {
+    setExpressionPreviewState(t("expr.preview.pending"));
     return;
   }
   const result = buildExpressionPreviewEvaluation();
@@ -7656,6 +7661,9 @@ function restoreWorkspaceTabState(state) {
   restoreModelContext(state.context);
   applyRuntimeStateSnapshot(state.runtimeState);
   render();
+  if (graph.execution.currentTime == null) {
+    void preloadSubmodelsAfterLoad();
+  }
 }
 
 function saveActiveWorkspaceTabState() {
@@ -8541,6 +8549,7 @@ async function linkExternalReadDataFiles() {
   }
   if (changed) {
     dirtySinceLastSave = true;
+    await preloadSubmodelsAfterLoad();
     invalidateExpressionPreviewInitializationCache();
     render();
   }
@@ -10226,7 +10235,7 @@ function restoreModelContext(context) {
   modelLoadGeneration += 1;
   stopTimedExecution(false);
   runtimeController?.clearDevelopmentHistory?.();
-  applyGraphData(context.data);
+  applyGraphData(context.data, { deferRuntimeInitialization: true });
   linkedReadDataFileHandles.clear();
   (Array.isArray(context.linkedReadDataHandles) ? context.linkedReadDataHandles : []).forEach(([path, handle]) => {
     const normalizedPath = normalizeReadDataPath(path);
@@ -10271,7 +10280,7 @@ function hasUnsavedChanges() {
   return currentSnapshot() !== lastSavedSnapshot;
 }
 
-function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
+function applyGraphData(data, { deferRuntimeInitialization = false } = {}) {
   stopTimedExecution(false);
   runtimeController?.clearDevelopmentHistory?.();
   clearRuntimeSubmodelState();
@@ -10561,10 +10570,9 @@ function applyGraphData(data, { deferReadDataInitialization = false } = {}) {
   ui.gridSize = clamp(Number(savedView?.gridSize) || ui.gridSize || 20, 5, 100);
   ui.tooltipDelayMs = normalizeTooltipDelayMs(savedView?.tooltipDelayMs);
   normalizeInputNodeFlags();
-  // readData files are restored asynchronously after a model is loaded.
-  // Do not evaluate their parameter expressions against an empty cache first:
-  // that would briefly mark otherwise valid nodes as runtime errors.
-  if (!deferReadDataInitialization || !graph.externalData.length) {
+  // Imports wait for both linked data and the complete submodel tree, even
+  // when readData appears only in a child model or has no externalData entry.
+  if (!deferRuntimeInitialization) {
     initializeStateNodes(graph.execution.t0);
   }
 
@@ -13967,7 +13975,7 @@ function importGraphData(data) {
     edges,
     textItems,
     widgets,
-  }, { deferReadDataInitialization: true });
+  }, { deferRuntimeInitialization: true });
 }
 
 function defaultGraphFilename() {
@@ -14117,7 +14125,7 @@ function loadGraphFromJsonText(jsonText, sourceName = "", fileHandle = null, dir
     const data = runtimeLoader.parseJsonText(jsonText);
     // A newly loaded model owns a new set of linked files.  Do not retain a
     // same-named handle from the previously active model.
-    const loadGeneration = ++modelLoadGeneration;
+    modelLoadGeneration += 1;
     linkedReadDataFileHandles.clear();
     runAction(() => {
       importGraphData(data);
@@ -14132,7 +14140,6 @@ function loadGraphFromJsonText(jsonText, sourceName = "", fileHandle = null, dir
     history.redo = [];
     updateHistoryButtons();
     ui.submodelsPrepared = false;
-    const loadedModel = graph;
     if (effectiveDirectoryHandle) {
       const label = derivedDirectoryHandleDisplayName(effectiveDirectoryHandle);
       if (label) {
@@ -14143,28 +14150,7 @@ function loadGraphFromJsonText(jsonText, sourceName = "", fileHandle = null, dir
     } else {
       setStatusKey("status.loaded");
     }
-    void (async () => {
-      const missing = await resolveLinkedReadDataFilesAfterLoad(
-        loadedModel,
-        effectiveDirectoryHandle,
-        () => loadGeneration === modelLoadGeneration,
-      );
-      if (loadGeneration !== modelLoadGeneration || graph !== loadedModel) {
-        return;
-      }
-      if (missing.length) {
-        setStatusKey("status.linkedDataMissing", { paths: missing.join(", ") }, "warning");
-        return;
-      }
-      try {
-        await prepareReadDataCachesForModelTree(loadedModel);
-        initializeStateNodes(loadedModel.execution.t0);
-        invalidateExpressionPreviewInitializationCache();
-        render();
-      } catch (err) {
-        setStatus(localizeExpressionErrorMessage(String(err?.message || "")), "error");
-      }
-    })();
+    void preloadSubmodelsAfterLoad();
     window.requestAnimationFrame(() => {
       if (!data?.view || typeof data.view !== "object") {
         fitToContent();
@@ -14288,8 +14274,8 @@ async function prepareReadDataCacheForModel(model) {
   return runtimeLoader.prepareReadDataCacheForModel(model);
 }
 
-async function prepareReadDataCachesForModelTree(model, visited = new Set()) {
-  return runtimeLoader.prepareReadDataCachesForModelTree(model, visited);
+async function prepareReadDataCachesForModelTree(model, visited = new Set(), isCurrent = () => true) {
+  return runtimeLoader.prepareReadDataCachesForModelTree(model, visited, isCurrent);
 }
 
 function basenameOfSubmodelPath(modelPath) {
@@ -14492,9 +14478,54 @@ async function refreshAllSubmodelInterfaces() {
   return submodelOrchestrationHelpers.refreshAllSubmodelInterfaces();
 }
 
-async function preloadSubmodelsAfterLoad() {
-  await submodelOrchestrationHelpers.preloadSubmodelsAfterLoad();
-  refreshInitialValuesAfterSubmodelPreload();
+function isInitialModelPreparationPending() {
+  return initialModelPreparation?.generation === modelLoadGeneration;
+}
+
+// All callers (initial load, submodel preload and execution) share this barrier.
+// A render during an asynchronous file read must never trigger the t0 preview.
+function preloadSubmodelsAfterLoad() {
+  if (isInitialModelPreparationPending()) {
+    return initialModelPreparation.promise;
+  }
+  const generation = modelLoadGeneration;
+  const loadedModel = graph;
+  const directoryHandle = currentModelDirectoryHandle;
+  const isCurrent = () => generation === modelLoadGeneration && graph === loadedModel;
+  const preparation = { generation, promise: null, ready: false };
+  initialModelPreparation = preparation;
+  invalidateExpressionPreviewInitializationCache();
+  preparation.promise = Promise.resolve().then(async () => {
+    if (!isCurrent()) return false;
+    const missing = await resolveLinkedReadDataFilesAfterLoad(loadedModel, directoryHandle, isCurrent);
+    if (!isCurrent()) return false;
+    if (missing.length) {
+      setStatusKey("status.linkedDataMissing", { paths: missing.join(", ") }, "warning");
+      return false;
+    }
+    await submodelOrchestrationHelpers.preloadSubmodelsAfterLoad();
+    if (!isCurrent()) return false;
+    const ready = await ensureSubmodelTemplatesReady({ allowPrompt: false });
+    if (!isCurrent() || !ready) return false;
+    // Templates must exist before walking their spreadsheet dependencies.
+    await prepareReadDataCachesForModelTree(loadedModel, new Set(), isCurrent);
+    if (!isCurrent()) return false;
+    preparation.ready = true;
+    refreshInitialValuesAfterSubmodelPreload();
+    return true;
+  }).catch((err) => {
+    if (isCurrent()) {
+      setStatus(localizeExpressionErrorMessage(String(err?.message || "")), "error");
+    }
+    return false;
+  }).finally(() => {
+    if (initialModelPreparation === preparation) initialModelPreparation = null;
+    if (isCurrent()) {
+      invalidateExpressionPreviewInitializationCache();
+      if (preparation.ready && ui.expressionEditor) scheduleExpressionPreviewRefresh();
+    }
+  });
+  return preparation.promise;
 }
 
 // The first import happens before submodel templates are available. Rebuild the
@@ -15419,28 +15450,17 @@ function validateTimeConfig() {
 }
 
 async function prepareSubmodelsForExecution() {
-  await preloadSubmodelsAfterLoad();
-  let ready = await ensureSubmodelTemplatesReady({ allowPrompt: false });
+  let ready = await preloadSubmodelsAfterLoad();
   if (!ready) {
     const hasSubmodels = graph.nodes.some((node) => isSubmodelNode(node) && String(node.modelPath ?? "").trim());
     if (hasSubmodels && !currentModelDirectoryHandle && (supportsDirectoryInputSelection() || supportsDirectoryPicker())) {
       try {
         await ensureCurrentModelDirectoryHandle();
-        await preloadSubmodelsAfterLoad();
-        ready = await ensureSubmodelTemplatesReady({ allowPrompt: false });
+        ready = await preloadSubmodelsAfterLoad();
       } catch (_err) {
         ready = false;
       }
     }
-  }
-  if (!ready) {
-    return false;
-  }
-  try {
-    await prepareReadDataCachesForModelTree(graph);
-  } catch (err) {
-    setStatus(localizeExpressionErrorMessage(String(err?.message || "")), true);
-    return false;
   }
   return ready;
 }

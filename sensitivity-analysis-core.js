@@ -17,6 +17,9 @@
     const initializeStateNodesForModel = deps.initializeStateNodesForModel;
     const promotePendingStateNodesForModel = deps.promotePendingStateNodesForModel;
     const evaluateModelAtTimeRecursive = deps.evaluateModelAtTimeRecursive;
+    const normalizeSubmodelPath = deps.normalizeSubmodelPath || ((value) => String(value || "").trim());
+    const getSubmodelTemplate = deps.getSubmodelTemplate || (() => null);
+    const isNetLogoPath = deps.isNetLogoPath || (() => false);
 
     if (typeof cloneRuntimeModel !== "function"
       || typeof initializeStateNodesForModel !== "function"
@@ -29,8 +32,46 @@
       return node?.shape === "diamond" || (node?.shape === "ellipse" && node.input === true);
     }
 
-    function sensitivityInputs(model) {
-      return (model?.nodes || []).filter(isSensitivityInput);
+    function sensitivityInputs(model, instancePath = [], ancestors = new Set()) {
+      const inputs = [];
+      for (const node of model?.nodes || []) {
+        if (isSensitivityInput(node)) {
+          inputs.push(instancePath.length ? {
+            ...node,
+            name: [...instancePath, node.name].join("."),
+            nodeName: node.name,
+            instancePath: instancePath.slice(),
+          } : node);
+        }
+        if (node.shape !== "submodel") continue;
+        const path = normalizeSubmodelPath(node.modelPath);
+        if (!path || ancestors.has(path) || isNetLogoPath(path)) continue;
+        const template = getSubmodelTemplate(path);
+        if (!template) continue;
+        inputs.push(...sensitivityInputs(template, [...instancePath, node.name], new Set([...ancestors, path])));
+      }
+      return inputs;
+    }
+
+    // Samples must start from fresh child instances, never a live simulation's
+    // currentTime, pending state, or an instance shared by another sample.
+    function resetSampleSubmodels(model, ancestors = new Set()) {
+      for (const node of model.nodes || []) {
+        if (node.shape !== "submodel") continue;
+        node.__runtimeSubmodel = null;
+        node.__runtimeSubmodelPath = "";
+        node.__runtimeNetLogo = null;
+        delete node.__analysisInputOverrides;
+        const path = normalizeSubmodelPath(node.modelPath);
+        if (!path || ancestors.has(path) || isNetLogoPath(path)) continue;
+        const template = getSubmodelTemplate(path);
+        if (!template) continue;
+        const child = cloneRuntimeModel(template);
+        child.execution.currentTime = null;
+        resetSampleSubmodels(child, new Set([...ancestors, path]));
+        node.__runtimeSubmodel = child;
+        node.__runtimeSubmodelPath = path;
+      }
     }
 
     function sensitivityOutputs(model) {
@@ -58,8 +99,15 @@
       return [header, ...body].join("\n");
     }
 
-    function runSample(model, inputName, outputName, inputValue) {
-      const input = (model.nodes || []).find((node) => node?.name === inputName);
+    function runSample(model, selection, outputName, inputValue) {
+      resetSampleSubmodels(model);
+      let owner = model;
+      let parentInstance = null;
+      for (const name of selection.instancePath || []) {
+        parentInstance = owner?.nodes?.find((node) => node.shape === "submodel" && node.name === name);
+        owner = parentInstance?.__runtimeSubmodel;
+      }
+      const input = (owner?.nodes || []).find((node) => node?.name === (selection.nodeName || selection.name));
       const output = (model.nodes || []).find((node) => node?.name === outputName);
       if (!input || !output) {
         return { inputValue, outputValue: null, error: "selection" };
@@ -68,6 +116,11 @@
       input.externalValue = inputValue;
       input.computedValue = inputValue;
       input.computedError = "";
+      if (parentInstance) {
+        // This per-instance value takes precedence over parent input bindings
+        // throughout the sample, including initialization and every time step.
+        parentInstance.__analysisInputOverrides = { [input.name]: inputValue };
+      }
 
       const execution = model.execution || {};
       const t0 = Number(execution.t0);
@@ -120,7 +173,7 @@
       }
       return {
         ok: true,
-        rows: values.map((inputValue) => runSample(cloneRuntimeModel(model), inputName, outputName, inputValue)),
+        rows: values.map((inputValue) => runSample(cloneRuntimeModel(model), input, outputName, inputValue)),
       };
     }
 

@@ -4153,7 +4153,7 @@ function exportFunctionalLoopDiagram() {
 }
 
 function sensitivityRangeForNode(node) {
-  const current = Number(node?.externalValueEnabled ? node.externalValue : node?.computedValue);
+  const current = Number(node?.externalValueEnabled ? node.externalValue : (node?.computedValue ?? node?.valueExpression));
   if (!Number.isFinite(current) || current === 0) {
     return { min: -1, max: 1 };
   }
@@ -4367,17 +4367,30 @@ function updateSensitivityRangeFromSelection() {
   sensitivityMaxInput.value = range.max;
 }
 
-function openSensitivityAnalysis() {
+async function openSensitivityAnalysis() {
   if (!sensitivityAnalysisModal) {
     return;
   }
+  const generation = modelLoadGeneration;
   applyWidgetDrivenNodeValues();
   populateSensitivityChoices({ preserveSelection: false });
   ui.sensitivityAnalysis = null;
-  setSensitivityStatus();
+  setSensitivityStatus(t("sensitivity.preparing"));
   renderSensitivityResults();
   sensitivityAnalysisModal.classList.remove("hidden");
-  window.setTimeout(() => sensitivityInputSelect?.focus(), 0);
+  sensitivityRunBtn.disabled = true;
+  try {
+    const ready = await prepareSubmodelsForExecution();
+    if (generation !== modelLoadGeneration || sensitivityAnalysisModal.classList.contains("hidden")) return;
+    populateSensitivityChoices({ preserveSelection: true });
+    updateSensitivityRangeFromSelection();
+    setSensitivityStatus(ready ? "" : t("sensitivity.error.preparation"), !ready);
+    sensitivityInputSelect?.focus();
+  } catch (_err) {
+    if (generation === modelLoadGeneration) setSensitivityStatus(t("sensitivity.error.preparation"), true);
+  } finally {
+    if (generation === modelLoadGeneration) sensitivityRunBtn.disabled = false;
+  }
 }
 
 function closeSensitivityAnalysis() {
@@ -14825,6 +14838,9 @@ if (!runtimeCore) {
 }
 
 const sensitivityAnalysisCore = globalThis.STGraphXSensitivityAnalysisCore?.createSensitivityAnalysisCore({
+  getSubmodelTemplate: (path) => submodelTemplateCache.get(normalizeSubmodelPath(path)) || null,
+  normalizeSubmodelPath,
+  isNetLogoPath: isNetLogoSubmodelPath,
   cloneRuntimeModel: (model) => runtimeCore.cloneRuntimeModel(model),
   initializeStateNodesForModel: (model, timeValue, execution) => runtimeCore.initializeStateNodesForModel(model, timeValue, execution),
   promotePendingStateNodesForModel: (model) => runtimeCore.promotePendingStateNodesForModel(model),

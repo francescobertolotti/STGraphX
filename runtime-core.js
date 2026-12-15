@@ -643,6 +643,9 @@
             }
           });
           const inputOverrides = buildSubmodelInputOverrides(model, runtimeNode, effectiveContext);
+          Object.entries(runtimeNode.__analysisInputOverrides || {}).forEach(([name, value]) => {
+            inputOverrides.set(name, value);
+          });
           const runtimeChildModel = ensureSubmodelRuntimeModel(runtimeNode);
           if (!runtimeChildModel) {
             return { ok: false, reason: "runtime", message: "submodel is not loaded" };

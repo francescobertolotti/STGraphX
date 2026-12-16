@@ -39,6 +39,8 @@ versione e data nel formato `## [x.y.z] - AAAA-MM-GG`.
 
 ## Unreleased
 
+- Added multiple breakpoint conditions with individual enable/disable checkboxes, removal, and AND/OR evaluation modes. Conditions default to simultaneous AND evaluation; disabled conditions are ignored, and configurations persist with backward compatibility for single-breakpoint models and undo/redo.
+
 - Fixed Scenario Manager to include parameters and inputs from nested DSGraph submodels using qualified instance names. Scenario values now survive reset and model reopening without modifying shared submodel files; existing root-model scenarios remain compatible.
 
 - Fixed the NetLogo Virus regression test: the official model is now included under `tests/fixtures/netlogo/`, with original attribution and license, and all test files are resolved relative to the test location instead of the working directory.

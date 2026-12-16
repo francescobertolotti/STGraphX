@@ -764,8 +764,13 @@
               <input id="watchBreakpointEnabledInput" type="checkbox" />
               <span data-i18n="watch.breakpointEnabled"></span>
             </label>
-            <label for="watchBreakpointInput" data-i18n="watch.breakpointExpr"></label>
-            <input id="watchBreakpointInput" type="text" spellcheck="false" />
+            <label for="watchBreakpointMode" data-i18n="watch.breakpointMode"></label>
+            <select id="watchBreakpointMode">
+              <option value="all" data-i18n="watch.breakpointAll"></option>
+              <option value="any" data-i18n="watch.breakpointAny"></option>
+            </select>
+            <div id="watchBreakpointList" class="watch-breakpoint-list"></div>
+            <button id="watchBreakpointAddBtn" class="small-btn" type="button" data-i18n="watch.breakpointAdd"></button>
             <div id="watchBreakpointStatus" class="expr-status hidden"></div>
           </section>
           <div id="watchDebuggerList" class="watch-debugger-list"></div>

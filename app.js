@@ -371,7 +371,9 @@ const watchDebuggerDismissBtn = document.getElementById("watchDebuggerDismissBtn
 const watchDebuggerSummary = document.getElementById("watchDebuggerSummary");
 const watchAddSelectedBtn = document.getElementById("watchAddSelectedBtn");
 const watchBreakpointEnabledInput = document.getElementById("watchBreakpointEnabledInput");
-const watchBreakpointInput = document.getElementById("watchBreakpointInput");
+const watchBreakpointList = document.getElementById("watchBreakpointList");
+const watchBreakpointMode = document.getElementById("watchBreakpointMode");
+const watchBreakpointAddBtn = document.getElementById("watchBreakpointAddBtn");
 const watchBreakpointStatus = document.getElementById("watchBreakpointStatus");
 const watchDebuggerList = document.getElementById("watchDebuggerList");
 const localFunctionsModal = document.getElementById("localFunctionsModal");
@@ -1240,7 +1242,9 @@ const watchDebuggerUiHelpers = globalThis.STGraphXWatchDebuggerUi?.createWatchDe
   watchDebuggerModal,
   watchDebuggerSummary,
   watchBreakpointEnabledInput,
-  watchBreakpointInput,
+  watchBreakpointList,
+  watchBreakpointMode,
+  watchBreakpointAddBtn,
   watchBreakpointStatus,
   watchAddSelectedBtn,
   watchDebuggerList,
@@ -1248,7 +1252,16 @@ const watchDebuggerUiHelpers = globalThis.STGraphXWatchDebuggerUi?.createWatchDe
   getDebugConfig: () => sanitizeDebugConfig(graph),
   getSelectedWatchableNode: () => selectedWatchableNode(),
   validateBreakpointExpressionText,
-  getBreakpointExpressionSource: () => breakpointExpressionSource(),
+  validateBreakpoints: () => watchDebuggerCoreHelpers.validateBreakpoints(),
+  onAddBreakpoint: () => updateBreakpointConfig((debug) => {
+    debug.breakpoints.push({ enabled: true, expression: "" });
+    debug.breakpointEnabled = true;
+  }),
+  onUpdateBreakpoint: (index, patch) => updateBreakpointConfig((debug) => {
+    if (debug.breakpoints[index]) Object.assign(debug.breakpoints[index], patch);
+  }),
+  onRemoveBreakpoint: (index) => updateBreakpointConfig((debug) => { debug.breakpoints.splice(index, 1); }),
+  onChangeBreakpointMode: (mode) => updateBreakpointConfig((debug) => { debug.breakpointMode = mode; }),
   getBreakpointLastResult: () => ui.breakpointLastResult,
   formatNumberValue,
   showExpressionStatus,
@@ -5155,15 +5168,18 @@ function captureWatchSnapshot() {
   ui.watchPreviousSnapshot = watchDebuggerCoreHelpers.captureWatchSnapshot();
 }
 
-function breakpointExpressionSource() {
-  if (watchBreakpointInput && document.activeElement === watchBreakpointInput) {
-    return String(watchBreakpointInput.value ?? "");
-  }
-  return String(ensureDebugConfig(graph).breakpointExpression ?? "");
+function validateBreakpointExpressionText(source = "") {
+  return watchDebuggerCoreHelpers.validateBreakpointExpressionText(source);
 }
 
-function validateBreakpointExpressionText(source = breakpointExpressionSource()) {
-  return watchDebuggerCoreHelpers.validateBreakpointExpressionText(source);
+function updateBreakpointConfig(mutator) {
+  if (isEditingUiLocked()) return;
+  commitDebugConfigChange(() => {
+    mutator(ensureDebugConfig(graph));
+    ui.breakpointLastResult = null;
+    sanitizeDebugConfig(graph);
+  });
+  renderWatchDebugger();
 }
 
 function evaluateBreakpointConditionAtTime(timeValue) {
@@ -5171,19 +5187,12 @@ function evaluateBreakpointConditionAtTime(timeValue) {
 }
 
 function ensureBreakpointReadyForExecution() {
-  const debug = sanitizeDebugConfig(graph);
-  if (!debug.breakpointEnabled) {
-    return true;
-  }
-  const expression = String(debug.breakpointExpression ?? "").trim();
-  if (!expression) {
-    setStatus(t("watch.breakpointEmpty"), true);
-    openWatchDebugger();
-    return false;
-  }
-  const validation = validateBreakpointExpressionText(expression);
+  const validation = watchDebuggerCoreHelpers.validateBreakpoints();
   if (!validation.ok) {
-    setStatus(t("error.breakpointInvalid", { reason: localizeExpressionErrorMessage(validation.message || "") }), true);
+    const reason = t("watch.breakpointRowError", {
+      index: validation.index + 1, message: localizeExpressionErrorMessage(validation.message || ""),
+    });
+    setStatus(t("error.breakpointInvalid", { reason }), true);
     openWatchDebugger();
     return false;
   }
@@ -10013,11 +10022,7 @@ function exportGraphData() {
       scrollLeft: Math.max(0, Number(graphViewport?.scrollLeft) || 0),
       scrollTop: Math.max(0, Number(graphViewport?.scrollTop) || 0),
     },
-    debug: {
-      watches: sanitizeDebugConfig(graph).watches.slice(),
-      breakpointEnabled: Boolean(ensureDebugConfig(graph).breakpointEnabled),
-      breakpointExpression: String(ensureDebugConfig(graph).breakpointExpression ?? ""),
-    },
+    debug: deepClone(sanitizeDebugConfig(graph)),
     modelProperties: graph.properties.map((p) => ({ key: String(p.key), value: String(p.value) })),
     nodeCounter,
     edgeCounter,
@@ -10360,11 +10365,7 @@ function applyGraphData(data, { deferRuntimeInitialization = false } = {}) {
     : [];
   graph.presentationGroups = sanitizePresentationGroups(data?.presentationGroups, data?.nodes);
   graph.dashboard = sanitizeDashboard(data?.dashboard);
-  graph.debug = {
-    watches: Array.isArray(data?.debug?.watches) ? data.debug.watches.map((name) => String(name ?? "")) : [],
-    breakpointEnabled: Boolean(data?.debug?.breakpointEnabled),
-    breakpointExpression: String(data?.debug?.breakpointExpression ?? ""),
-  };
+  graph.debug = deepClone(data?.debug || {});
   graph.execution = {
     t0: execCfg.t0,
     dt: execCfg.dt,
@@ -14012,11 +14013,7 @@ function importGraphData(data) {
     modelProperties: Array.isArray(data.modelProperties)
       ? data.modelProperties.map((p) => ({ key: String(p?.key ?? ""), value: String(p?.value ?? "") }))
       : [],
-    debug: {
-      watches: Array.isArray(data?.debug?.watches) ? data.debug.watches.map((name) => String(name ?? "")) : [],
-      breakpointEnabled: Boolean(data?.debug?.breakpointEnabled),
-      breakpointExpression: String(data?.debug?.breakpointExpression ?? ""),
-    },
+    debug: deepClone(data?.debug || {}),
     nodeCounter: Math.max(Number(data.nodeCounter) || 0, maxNodeId) + 1,
     edgeCounter: Math.max(Number(data.edgeCounter) || 0, maxEdgeId) + 1,
     widgetCounter: Math.max(Number(data.widgetCounter) || 0, maxWidgetId) + 1,
@@ -17982,34 +17979,14 @@ if (watchAddSelectedBtn) {
 if (watchBreakpointEnabledInput) {
   watchBreakpointEnabledInput.addEventListener("change", () => {
     commitDebugConfigChange(() => {
-      ensureDebugConfig(graph).breakpointEnabled = Boolean(watchBreakpointEnabledInput.checked);
+      const debug = ensureDebugConfig(graph);
+      debug.breakpointEnabled = Boolean(watchBreakpointEnabledInput.checked);
+      if (debug.breakpointEnabled && !debug.breakpoints.length) debug.breakpoints.push({ enabled: true, expression: "" });
       if (!watchBreakpointEnabledInput.checked) {
         ui.breakpointLastResult = null;
       }
     });
     renderWatchDebugger();
-  });
-}
-if (watchBreakpointInput) {
-  const commitWatchBreakpointExpression = () => {
-    commitDebugConfigChange(() => {
-      ensureDebugConfig(graph).breakpointExpression = String(watchBreakpointInput.value ?? "");
-      ui.breakpointLastResult = null;
-    });
-    renderWatchDebugger();
-  };
-  watchBreakpointInput.addEventListener("input", () => {
-    ui.breakpointLastResult = null;
-    renderWatchDebugger();
-  });
-  watchBreakpointInput.addEventListener("change", commitWatchBreakpointExpression);
-  watchBreakpointInput.addEventListener("blur", commitWatchBreakpointExpression);
-  watchBreakpointInput.addEventListener("keydown", (evt) => {
-    if (evt.key === "Enter") {
-      evt.preventDefault();
-      commitWatchBreakpointExpression();
-      watchBreakpointInput.blur();
-    }
   });
 }
 if (expressionEditorSwitchCloseBtn) {

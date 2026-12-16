@@ -12,6 +12,22 @@
   }
   globalScope.STGraphXWatchDebuggerCore = factory();
 })(typeof globalThis !== "undefined" ? globalThis : this, function createWatchDebuggerCoreExports() {
+  function normalizeBreakpointConfig(debug = {}) {
+    const legacy = String(debug.breakpointExpression ?? "");
+    const entries = Array.isArray(debug.breakpoints) ? debug.breakpoints
+      : (legacy.trim() || debug.breakpointEnabled ? [{ enabled: true, expression: legacy }] : []);
+    const breakpoints = entries.map((entry) => ({
+      enabled: entry?.enabled !== false,
+      expression: String(entry?.expression ?? ""),
+    }));
+    return {
+      breakpointEnabled: Boolean(debug.breakpointEnabled),
+      breakpointMode: debug.breakpointMode === "any" ? "any" : "all",
+      breakpoints,
+      breakpointExpression: breakpoints[0]?.expression || "",
+    };
+  }
+
   function createWatchDebuggerCoreHelpers(options = {}) {
     const t = typeof options.t === "function" ? options.t : (key) => key;
     const getGraph = typeof options.getGraph === "function" ? options.getGraph : () => ({ nodes: [], debug: {} });
@@ -36,8 +52,7 @@
       if (!Array.isArray(model.debug.watches)) {
         model.debug.watches = [];
       }
-      model.debug.breakpointEnabled = Boolean(model.debug.breakpointEnabled);
-      model.debug.breakpointExpression = String(model.debug.breakpointExpression ?? "");
+      Object.assign(model.debug, normalizeBreakpointConfig(model.debug));
       return model.debug;
     }
 
@@ -127,30 +142,49 @@
       return context;
     }
 
+    function validateBreakpoints() {
+      const debug = sanitizeDebugConfig();
+      if (!debug.breakpointEnabled) return { ok: true };
+      for (const [index, condition] of debug.breakpoints.entries()) {
+        if (!condition.enabled) continue;
+        if (!condition.expression.trim()) return { ok: false, index, message: t("watch.breakpointEmpty") };
+        const result = validateBreakpointExpressionText(condition.expression);
+        if (!result.ok) return { ...result, index };
+      }
+      return { ok: true };
+    }
+
     function evaluateBreakpointConditionAtTime(timeValue) {
       const debug = sanitizeDebugConfig();
-      if (!debug.breakpointEnabled) {
-        return { enabled: false, hit: false };
-      }
-      const expression = String(debug.breakpointExpression ?? "").trim();
-      if (!expression) {
-        return { enabled: true, hit: false, invalid: true, message: t("watch.breakpointEmpty") };
-      }
+      if (!debug.breakpointEnabled) return { enabled: false, hit: false };
+      const active = debug.breakpoints.map((condition, index) => ({ ...condition, index }))
+        .filter((condition) => condition.enabled);
+      if (!active.length) return { enabled: true, hit: false, matches: [] };
+      const validation = validateBreakpoints();
+      if (!validation.ok) return { enabled: true, hit: false, invalid: true, ...validation,
+        message: t("watch.breakpointRowError", { index: validation.index + 1, message: localizeExpressionErrorMessage(validation.message || "") }) };
       if (!semantics?.evaluateValueExpression) {
         return { enabled: true, hit: false, invalid: true, message: "Expression evaluation is unavailable" };
       }
-      const result = semantics.evaluateValueExpression(expression, buildBreakpointContext(timeValue), {
-        localFunctions: localFunctionsForSemantics(getGraph()),
-      });
-      if (!result.ok) {
-        return {
-          enabled: true,
-          hit: false,
-          invalid: true,
-          message: localizeExpressionErrorMessage(result.message || result.reason || ""),
-        };
+      const context = buildBreakpointContext(timeValue);
+      const results = [];
+      for (const condition of active) {
+        const result = semantics.evaluateValueExpression(condition.expression, context, {
+          localFunctions: localFunctionsForSemantics(getGraph()),
+        });
+        if (!result.ok) {
+          return { enabled: true, hit: false, invalid: true, index: condition.index,
+            message: t("watch.breakpointRowError", { index: condition.index + 1,
+              message: localizeExpressionErrorMessage(result.message || result.reason || "") }) };
+        }
+        results.push({ index: condition.index, hit: breakpointResultTruthy(result.value), value: result.value });
       }
-      return { enabled: true, hit: breakpointResultTruthy(result.value), value: result.value, expression };
+      const matches = results.filter((result) => result.hit).map((result) => result.index);
+      return {
+        enabled: true,
+        hit: debug.breakpointMode === "all" ? matches.length === active.length : matches.length > 0,
+        matches, results,
+      };
     }
 
     return {
@@ -160,10 +194,12 @@
       evaluateBreakpointConditionAtTime,
       sanitizeDebugConfig,
       validateBreakpointExpressionText,
+      validateBreakpoints,
     };
   }
 
   return {
     createWatchDebuggerCoreHelpers,
+    normalizeBreakpointConfig,
   };
 });

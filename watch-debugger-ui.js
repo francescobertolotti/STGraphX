@@ -17,7 +17,9 @@
     const watchDebuggerModal = options.watchDebuggerModal || null;
     const watchDebuggerSummary = options.watchDebuggerSummary || null;
     const watchBreakpointEnabledInput = options.watchBreakpointEnabledInput || null;
-    const watchBreakpointInput = options.watchBreakpointInput || null;
+    const watchBreakpointList = options.watchBreakpointList || null;
+    const watchBreakpointMode = options.watchBreakpointMode || null;
+    const watchBreakpointAddBtn = options.watchBreakpointAddBtn || null;
     const watchBreakpointStatus = options.watchBreakpointStatus || null;
     const watchAddSelectedBtn = options.watchAddSelectedBtn || null;
     const watchDebuggerList = options.watchDebuggerList || null;
@@ -27,9 +29,7 @@
     const validateBreakpointExpressionText = typeof options.validateBreakpointExpressionText === "function"
       ? options.validateBreakpointExpressionText
       : () => ({ ok: true, empty: true });
-    const getBreakpointExpressionSource = typeof options.getBreakpointExpressionSource === "function"
-      ? options.getBreakpointExpressionSource
-      : () => "";
+    const validateBreakpoints = options.validateBreakpoints || (() => ({ ok: true }));
     const getBreakpointLastResult = typeof options.getBreakpointLastResult === "function"
       ? options.getBreakpointLastResult
       : () => null;
@@ -63,6 +63,91 @@
       }
     }
 
+    watchBreakpointAddBtn?.addEventListener("click", () => {
+      if (!isEditingUiLocked()) options.onAddBreakpoint?.();
+    });
+    watchBreakpointMode?.addEventListener("change", () => {
+      if (!isEditingUiLocked()) options.onChangeBreakpointMode?.(watchBreakpointMode.value);
+    });
+
+    function renderBreakpointRows(debug) {
+      if (!watchBreakpointList) return;
+      if (watchBreakpointMode) {
+        watchBreakpointMode.value = debug.breakpointMode;
+        watchBreakpointMode.disabled = isEditingUiLocked();
+      }
+      if (watchBreakpointAddBtn) watchBreakpointAddBtn.disabled = isEditingUiLocked();
+      // Preserve the caret while a draft is being entered. Committed changes
+      // are rendered after focus leaves the list or its row count changes.
+      if (watchBreakpointList.contains(document.activeElement)
+        && watchBreakpointList.children.length === debug.breakpoints.length) {
+        watchBreakpointList.querySelectorAll("input, button").forEach((control) => { control.disabled = isEditingUiLocked(); });
+        return;
+      }
+      watchBreakpointList.innerHTML = "";
+      debug.breakpoints.forEach((condition, index) => {
+        const row = document.createElement("div");
+        row.className = "watch-breakpoint-row";
+        row.classList.toggle("inactive", !condition.enabled);
+        row.classList.toggle("breakpoint-hit", Boolean(getBreakpointLastResult()?.hit && getBreakpointLastResult()?.matches?.includes(index)));
+        const label = document.createElement("label");
+        label.className = "menu-check compact-bool";
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.checked = condition.enabled;
+        toggle.disabled = isEditingUiLocked();
+        const title = document.createElement("span");
+        title.textContent = t("watch.breakpointCondition", { index: index + 1 });
+        label.append(toggle, title);
+        const input = document.createElement("input");
+        input.type = "text";
+        input.spellcheck = false;
+        input.value = condition.expression;
+        input.disabled = isEditingUiLocked();
+        input.setAttribute("aria-label", title.textContent);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "small-btn";
+        remove.textContent = t("action.remove");
+        remove.setAttribute("aria-label", `${remove.textContent}: ${title.textContent}`);
+        remove.disabled = isEditingUiLocked();
+        const status = document.createElement("div");
+        status.className = "expr-status hidden";
+        const validateDraft = () => {
+          if (!debug.breakpointEnabled || !toggle.checked) { hideExpressionStatus(status); return; }
+          const validation = input.value.trim() ? validateBreakpointExpressionText(input.value)
+            : { ok: false, message: t("watch.breakpointEmpty") };
+          showExpressionStatus(status, validation.ok ? validation
+            : { ...validation, message: localizeExpressionErrorMessage(validation.message || "") }, true);
+        };
+        let committedExpression = condition.expression;
+        const commit = () => {
+          if (!isEditingUiLocked() && input.value !== committedExpression) {
+            committedExpression = input.value;
+            options.onUpdateBreakpoint?.(index, { expression: input.value });
+          }
+        };
+        input.addEventListener("input", validateDraft);
+        input.addEventListener("change", commit);
+        input.addEventListener("blur", commit);
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") { event.preventDefault(); commit(); input.blur(); }
+        });
+        toggle.addEventListener("change", () => {
+          if (isEditingUiLocked()) return;
+          row.classList.toggle("inactive", !toggle.checked);
+          options.onUpdateBreakpoint?.(index, { enabled: toggle.checked });
+          validateDraft();
+        });
+        remove.addEventListener("click", () => {
+          if (!isEditingUiLocked()) options.onRemoveBreakpoint?.(index);
+        });
+        row.append(label, input, remove, status);
+        watchBreakpointList.appendChild(row);
+        validateDraft();
+      });
+    }
+
     function renderWatchDebugger() {
       if (!watchDebuggerList || !watchDebuggerSummary || !watchBreakpointEnabledInput || !watchAddSelectedBtn) {
         return;
@@ -73,28 +158,21 @@
       watchAddSelectedBtn.disabled = !canAddSelected;
       watchBreakpointEnabledInput.checked = Boolean(debug.breakpointEnabled);
       watchBreakpointEnabledInput.disabled = isEditingUiLocked();
-      if (watchBreakpointInput && document.activeElement !== watchBreakpointInput) {
-        watchBreakpointInput.value = String(debug.breakpointExpression ?? "");
-      }
-      if (watchBreakpointInput) {
-        watchBreakpointInput.disabled = isEditingUiLocked();
-      }
+      renderBreakpointRows(debug);
       watchDebuggerSummary.textContent = t("watch.summary", { count: debug.watches.length });
 
-      const breakpointValidation = validateBreakpointExpressionText();
+      const breakpointValidation = validateBreakpoints();
       if (watchBreakpointStatus) {
         if (debug.breakpointEnabled) {
-          if (!String(getBreakpointExpressionSource() || "").trim()) {
-            showExpressionStatus(watchBreakpointStatus, { ok: false, message: t("watch.breakpointEmpty") }, false);
-          } else if (!breakpointValidation.ok) {
-            showExpressionStatus(
-              watchBreakpointStatus,
-              { ok: false, message: localizeExpressionErrorMessage(breakpointValidation.message || "") },
-              false,
-            );
+          if (!breakpointValidation.ok) {
+            showExpressionStatus(watchBreakpointStatus, { ok: false, message: t("watch.breakpointRowError", {
+              index: breakpointValidation.index + 1,
+              message: localizeExpressionErrorMessage(breakpointValidation.message || ""),
+            }) }, false);
           } else if (getBreakpointLastResult()?.hit) {
             watchBreakpointStatus.classList.remove("invalid", "hidden");
-            watchBreakpointStatus.textContent = t("watch.breakpointHit", {
+            watchBreakpointStatus.textContent = t("watch.breakpointHitConditions", {
+              conditions: (getBreakpointLastResult().matches || []).map((index) => index + 1).join(", "),
               time: formatNumberValue(Number(getBreakpointLastResult().time)),
             });
           } else {

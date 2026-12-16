@@ -976,3 +976,21 @@ DSGraph, inclusi quelli annidati, identificati da nomi completi come
 prevale su un eventuale binding dal modello padre e resta attivo dopo un reset
 o la riapertura del modello principale. Le espressioni vengono valutate nel
 contesto del sottomodello; i suoi file originali non vengono modificati.
+
+## Breakpoint multipli
+
+Da `Run > Watch / breakpoint` puoi aggiungere più condizioni con
+`Aggiungi condizione`. Ogni riga ha una casella per attivarla o spegnerla senza
+perdere l'espressione, oltre al comando per eliminarla. L'interruttore generale
+permette di sospendere tutti i breakpoint insieme.
+
+La modalità predefinita `Tutte vere nello stesso passo (AND)` interrompe la
+simulazione quando tutte le condizioni selezionate risultano vere nello stesso
+istante. Con `Almeno una vera (OR)` basta una qualsiasi condizione attiva.
+Le condizioni spente sono escluse anche dalla validazione e, se sono tutte
+spente, la simulazione prosegue. Una condizione attiva vuota o non valida viene
+segnalata con il proprio numero. All'arresto vengono indicate le condizioni vere.
+
+L'elenco, le caselle e la modalità vengono salvati nel file del modello e sono
+compatibili con undo/redo. I modelli precedenti con un solo breakpoint vengono
+convertiti automaticamente in una singola riga.

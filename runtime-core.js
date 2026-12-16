@@ -131,11 +131,7 @@
         externalData: Array.isArray(data?.externalData)
           ? data.externalData.map((entry) => ({ id: String(entry?.id ?? ""), path: String(entry?.path ?? ""), type: String(entry?.type ?? "csv") })).filter((entry) => entry.path)
           : [],
-        debug: {
-          watches: Array.isArray(data?.debug?.watches) ? data.debug.watches.map((name) => String(name ?? "")) : [],
-          breakpointEnabled: Boolean(data?.debug?.breakpointEnabled),
-          breakpointExpression: String(data?.debug?.breakpointExpression ?? ""),
-        },
+        debug: deepClone(data?.debug || {}),
         nodes: nodesWithValidNames,
         edges,
         submodelScenarioValues: Array.isArray(data?.submodelScenarioValues) ? deepClone(data.submodelScenarioValues) : [],

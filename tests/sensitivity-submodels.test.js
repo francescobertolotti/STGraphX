@@ -121,3 +121,93 @@ assert.deepEqual(algebraic.rows.map((row) => row.outputValue), [22, 25, 28]);
 outer.nodes.push(node(3, "Loop", "submodel", "", { modelPath: "outer.json" }));
 assert.equal(core.sensitivityInputs(main).length, 3);
 console.log("sensitivity-submodels.test.js: ok");
+
+// Exercise the Scenario Manager's capture, edit, apply and JSON normalization
+// against the same real runtime and two instances of the same nested template.
+(async () => {
+  outer.nodes.pop();
+  leaf.nodes[0].shape = "diamond";
+  leaf.nodes[0].input = false;
+  main.widgets = [{ type: "slider", source: "gain", value: 7 }];
+  main.scenarios = [];
+  main.submodelScenarioValues = [];
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.events = {}; }
+    append(...children) { this.children.push(...children); }
+    appendChild(child) { this.children.push(child); }
+    setAttribute() {}
+    addEventListener(event, callback) { this.events[event] = callback; }
+    focus() {}
+    remove() {}
+    querySelectorAll() { return this.all().filter((element) => element.tag === "input" && element.dataset.nodeName); }
+    all() { return this.children.flatMap((element) => [element, ...element.all()]); }
+  }
+  const document = { createElement: (tag) => new Element(tag), body: new Element("body") };
+  function reset() {
+    runtime.clearRuntimeSubmodelState(main);
+    runtime.initializeStateNodesForModel(main, 0, main.execution);
+    runtime.evaluateModelAtTimeRecursive(main, 0, { rootExecution: main.execution, stack: [] });
+    main.execution.currentTime = null;
+  }
+  function finalValue() {
+    for (let time = 0; time <= 2; time += 1) {
+      if (time) runtime.promotePendingStateNodesForModel(main);
+      runtime.evaluateModelAtTimeRecursive(main, time, { rootExecution: main.execution, stack: [] });
+    }
+    assert.equal(main.nodes[3].computedError, "");
+    return main.nodes[3].computedValue;
+  }
+  Object.assign(context, {
+    graph: main, sensitivityAnalysisCore: core, document,
+    deepClone: (value) => value === undefined ? undefined : clone(value),
+    t: (key) => key, modelLoadGeneration: 1,
+    runAction: (mutator) => mutator(),
+    prepareSubmodelsForExecution: async () => true,
+    applyWidgetDrivenNodeValues: () => { main.nodes[0].valueExpression = String(main.widgets[0].value); },
+    resetExecution: async () => reset(),
+  });
+  const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+  vm.runInContext(app.slice(app.indexOf("function normalizeScenarioValues("), app.indexOf("async function openScenarioManager(")), context);
+  reset();
+  const captured = context.currentScenarioValues();
+  assert.deepEqual(Array.from(captured, (value) => value.name), ["gain", "Kitchen.Mixer.gain", "Bar.Mixer.gain"]);
+  assert.equal(captured[1].externalValue, 5, "Capture the effective bound input, not its template default");
+  let saved;
+  context.openScenarioEditor(null, (scenario) => { saved = scenario; });
+  const elements = document.body.all();
+  const nameInput = elements.find((element) => element.tag === "input" && !element.dataset.nodeName);
+  nameInput.value = "Busy kitchen";
+  const kitchenInput = elements.find((element) => element.dataset.nodeName === "Kitchen.Mixer.gain");
+  assert.equal(kitchenInput.value, "5");
+  kitchenInput.value = "4+5";
+  elements.find((element) => element.tag === "button" && element.textContent === "action.save").events.click();
+  assert.equal(saved.values[1].valueExpression, "4+5");
+  assert.equal(saved.values[1].nodeName, "gain");
+  assert.deepEqual(Array.from(saved.values[1].instancePath), ["Kitchen", "Mixer"]);
+  const leafOriginal = JSON.stringify(leaf);
+  const outerOriginal = JSON.stringify(outer);
+  const normalized = context.normalizeScenarios(JSON.parse(JSON.stringify([saved])))[0];
+  await context.applyScenario(normalized);
+  assert.equal(finalValue(), 49);
+  assert.equal(JSON.stringify(leaf), leafOriginal);
+  assert.equal(JSON.stringify(outer), outerOriginal);
+  assert.equal(context.currentScenarioValues()[1].valueExpression, "4+5");
+
+  // Reload the persisted active values, clear live child state and rerun.
+  main.submodelScenarioValues = context.normalizeScenarioValues(JSON.parse(JSON.stringify(main.submodelScenarioValues)));
+  reset();
+  assert.equal(finalValue(), 49);
+  const sweep = core.runSensitivity(main, { ...options, inputName: "Kitchen.Mixer.gain" });
+  assert.deepEqual(sweep.rows.map((row) => row.outputValue), [22, 25, 28], "Sensitivity values override the active scenario only in sample copies");
+  assert.equal(main.submodelScenarioValues[0].valueExpression, "4+5");
+
+  // Existing root-only scenarios remain valid and clear the previous child configuration.
+  await context.applyScenario({ values: [{ name: "gain", valueExpression: "8", externalValue: null, widgetValue: 8 }] });
+  assert.equal(finalValue(), 38);
+  assert.equal(main.widgets[0].value, 8);
+  assert.equal(main.submodelScenarioValues.length, 0);
+  console.log("scenario submodel integration tests passed");
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

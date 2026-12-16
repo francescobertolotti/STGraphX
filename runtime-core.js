@@ -138,6 +138,7 @@
         },
         nodes: nodesWithValidNames,
         edges,
+        submodelScenarioValues: Array.isArray(data?.submodelScenarioValues) ? deepClone(data.submodelScenarioValues) : [],
         widgets: [],
         execution: {
           t0: execCfg.t0,
@@ -643,14 +644,31 @@
             }
           });
           const inputOverrides = buildSubmodelInputOverrides(model, runtimeNode, effectiveContext);
-          Object.entries(runtimeNode.__analysisInputOverrides || {}).forEach(([name, value]) => {
-            inputOverrides.set(name, value);
-          });
           const runtimeChildModel = ensureSubmodelRuntimeModel(runtimeNode);
           if (!runtimeChildModel) {
             return { ok: false, reason: "runtime", message: "submodel is not loaded" };
           }
           const childModel = applyResults ? runtimeChildModel : cloneRuntimeModel(runtimeChildModel);
+          const scopedValues = (model.submodelScenarioValues || [])
+            .filter((value) => value.instancePath?.[0] === runtimeNode.name);
+          for (const saved of scopedValues.filter((value) => value.instancePath.length === 1)) {
+            const target = childModel.nodes.find((node) => node.name === saved.nodeName);
+            if (!target) continue;
+            target.valueExpression = String(saved.valueExpression ?? "");
+            inputOverrides.delete(target.name);
+            if (saved.externalValueEnabled) inputOverrides.set(target.name, deepClone(saved.externalValue));
+          }
+          // Parent scenarios override a child's saved configuration by instance,
+          // while keeping the shared source template unchanged.
+          const nested = scopedValues.filter((value) => value.instancePath.length > 1)
+            .map((value) => ({ ...deepClone(value), instancePath: value.instancePath.slice(1) }));
+          const merged = new Map((childModel.submodelScenarioValues || [])
+            .map((value) => [JSON.stringify([value.instancePath, value.nodeName]), value]));
+          nested.forEach((value) => merged.set(JSON.stringify([value.instancePath, value.nodeName]), value));
+          childModel.submodelScenarioValues = [...merged.values()];
+          Object.entries(runtimeNode.__analysisInputOverrides || {}).forEach(([name, value]) => {
+            inputOverrides.set(name, value);
+          });
           applyRuntimeModelInputOverrides(childModel, inputOverrides);
           let childResult;
           if (childModel.execution.currentTime == null || childModel.execution.currentTime !== timeValue) {

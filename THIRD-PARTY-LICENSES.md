@@ -56,3 +56,12 @@ DSGraph bundles SheetJS `xlsx` in `vendor/xlsx/` to read XLS and XLSX files.
 It is Copyright (C) 2013-present SheetJS and distributed under the Apache
 License, Version 2.0. Its complete license text is included in
 `vendor/xlsx/LICENSE`.
+
+# NetLogo Virus test fixture
+
+`tests/fixtures/netlogo/Virus.nlogox` is the unmodified Virus model from the
+[official NetLogo Models Library](https://github.com/NetLogo/models/blob/main/Sample%20Models/Biology/Virus.nlogox),
+Copyright 1998 Uri Wilensky, licensed under
+[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
+Its original notices are preserved in the file. It is included only for
+development tests and is excluded from application packages.

@@ -984,6 +984,7 @@ const graph = {
   localFunctions: [],
   externalData: [],
   scenarios: [],
+  submodelScenarioValues: [],
   nodes: [],
   edges: [],
   textItems: [],
@@ -6185,6 +6186,7 @@ function createExpressionPreviewRuntimeModel() {
     properties: graph.properties,
     nodes: graph.nodes,
     edges: graph.edges,
+    submodelScenarioValues: graph.submodelScenarioValues,
     execution: normalizeExecutionConfig(graph.execution),
     __directoryPath: String(graph.__directoryPath ?? ""),
     __readDataCache: graph.__readDataCache || Object.create(null),
@@ -8322,17 +8324,25 @@ function normalizeExternalDataEntries(entries) {
     : [];
 }
 
+function normalizeScenarioValues(entries) {
+  return Array.isArray(entries) ? entries.map((value) => ({
+    name: String(value?.name ?? "").trim(),
+    valueExpression: String(value?.valueExpression ?? ""),
+    externalValueEnabled: Boolean(value?.externalValueEnabled),
+    externalValue: deepClone(value?.externalValue ?? null),
+    widgetValue: value?.widgetValue === undefined ? undefined : deepClone(value.widgetValue),
+    ...(Array.isArray(value?.instancePath) && value.instancePath.length ? {
+      instancePath: value.instancePath.map(String),
+      nodeName: String(value.nodeName || ""),
+    } : {}),
+  })).filter((value) => value.name) : [];
+}
+
 function normalizeScenarios(entries) {
   return Array.isArray(entries) ? entries.map((entry) => ({
     id: String(entry?.id || `scenario-${Date.now()}-${Math.random().toString(36).slice(2)}`),
     name: String(entry?.name ?? "").trim().slice(0, 120),
-    values: Array.isArray(entry?.values) ? entry.values.map((value) => ({
-      name: String(value?.name ?? "").trim(),
-      valueExpression: String(value?.valueExpression ?? ""),
-      externalValueEnabled: Boolean(value?.externalValueEnabled),
-      externalValue: deepClone(value?.externalValue ?? null),
-      widgetValue: deepClone(value?.widgetValue),
-    })).filter((value) => value.name) : [],
+    values: normalizeScenarioValues(entry?.values),
   })).filter((entry) => entry.name) : [];
 }
 
@@ -8340,7 +8350,17 @@ function scenarioTargetNodes() {
   const widgetSources = new Set(graph.widgets
     .filter((widget) => ["slider", "button", "dpad", "select"].includes(widget?.type))
     .map((widget) => String(widget.source ?? "")).filter(Boolean));
-  return graph.nodes.filter((node) => node.shape === "diamond" || (node.input && !widgetSources.has(node.name)));
+  return sensitivityAnalysisCore.sensitivityInputs(graph)
+    .filter((node) => node.shape === "diamond" || node.instancePath?.length || !widgetSources.has(node.name))
+    .map((node) => {
+      if (!node.instancePath?.length) return node;
+      let owner = graph;
+      for (const name of node.instancePath) {
+        owner = owner?.nodes?.find((candidate) => candidate.shape === "submodel" && candidate.name === name)?.__runtimeSubmodel;
+      }
+      const live = owner?.nodes?.find((candidate) => candidate.name === node.nodeName);
+      return live ? { ...live, name: node.name, nodeName: node.nodeName, instancePath: node.instancePath } : node;
+    });
 }
 
 function scenarioInputWidget(nodeName) {
@@ -8357,39 +8377,48 @@ function scenarioWidgetValue(widget, rawValue) {
 
 function currentScenarioValues() {
   return scenarioTargetNodes().map((node) => {
-    const widget = scenarioInputWidget(node.name);
+    const widget = node.instancePath?.length ? null : scenarioInputWidget(node.name);
+    const active = (graph.submodelScenarioValues || []).find((value) => value.name === node.name);
     return {
       name: node.name,
       valueExpression: String(node.valueExpression ?? ""),
       externalValueEnabled: Boolean(node.externalValueEnabled),
       externalValue: deepClone(node.externalValue ?? null),
       widgetValue: widget ? deepClone(widget.value) : undefined,
+      ...(node.instancePath?.length ? { instancePath: node.instancePath.slice(), nodeName: node.nodeName } : {}),
+      ...deepClone(active || {}),
     };
   });
 }
 
-function applyScenario(scenario) {
+async function applyScenario(scenario) {
+  const generation = modelLoadGeneration;
+  if (!await prepareSubmodelsForExecution() || generation !== modelLoadGeneration) return;
   const values = new Map((scenario?.values || []).map((value) => [value.name, value]));
   runAction(() => {
+    graph.submodelScenarioValues = normalizeScenarioValues(scenarioTargetNodes()
+      .filter((node) => node.instancePath?.length && values.has(node.name))
+      .map((node) => ({ ...values.get(node.name), instancePath: node.instancePath, nodeName: node.nodeName })));
     graph.nodes.forEach((node) => {
       const saved = values.get(node.name);
       if (!saved) return;
       node.valueExpression = saved.valueExpression;
       node.externalValueEnabled = saved.externalValueEnabled;
       node.externalValue = deepClone(saved.externalValue);
-      const widget = node.shape === "diamond" ? scenarioInputWidget(node.name) : null;
+      const widget = node.shape === "diamond" && !node.instancePath?.length ? scenarioInputWidget(node.name) : null;
       if (widget && saved.widgetValue !== undefined) {
         widget.value = scenarioWidgetValue(widget, saved.widgetValue);
       }
     });
     applyWidgetDrivenNodeValues();
   });
-  void resetExecution();
+  await resetExecution();
 }
 
 function openScenarioEditor(initialScenario, onSave) {
   const scenario = initialScenario || { name: "", values: currentScenarioValues() };
   const saved = new Map((scenario.values || []).map((value) => [value.name, value]));
+  const targets = scenarioTargetNodes();
   const backdrop = document.createElement("div"); backdrop.className = "modal-backdrop";
   const card = document.createElement("div"); card.className = "modal-card scenario-editor-modal"; card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
   const head = document.createElement("div"); head.className = "modal-head";
@@ -8398,11 +8427,14 @@ function openScenarioEditor(initialScenario, onSave) {
   const body = document.createElement("div"); body.className = "widget-config-grid scenario-editor-body";
   const name = document.createElement("input"); name.type = "text"; name.maxLength = 120; name.value = scenario.name; name.placeholder = t("scenarios.namePlaceholder");
   const nameLabel = document.createElement("label"); nameLabel.className = "compact-field"; const nameText = document.createElement("span"); nameText.textContent = t("scenarios.name"); nameLabel.append(nameText, name); body.appendChild(nameLabel);
-  scenarioTargetNodes().forEach((node) => {
+  targets.forEach((node) => {
     const input = document.createElement("input"); input.type = "text";
-    const widget = node.shape === "diamond" ? scenarioInputWidget(node.name) : null;
+    const widget = node.shape === "diamond" && !node.instancePath?.length ? scenarioInputWidget(node.name) : null;
     const stored = saved.get(node.name);
-    input.value = widget ? String(stored?.widgetValue ?? stored?.externalValue ?? widget.value ?? "") : (stored?.valueExpression ?? node.valueExpression ?? "");
+    input.value = widget ? String(stored?.widgetValue ?? stored?.externalValue ?? widget.value ?? "")
+      : node.instancePath?.length && (stored?.externalValueEnabled ?? node.externalValueEnabled)
+        ? String(stored?.externalValue ?? node.externalValue ?? "")
+        : (stored?.valueExpression ?? node.valueExpression ?? "");
     input.dataset.nodeName = node.name;
     const label = document.createElement("label"); label.className = "compact-field"; const text = document.createElement("span"); text.textContent = node.name; label.append(text, input); body.appendChild(label);
   });
@@ -8416,23 +8448,28 @@ function openScenarioEditor(initialScenario, onSave) {
     const previous = new Map((scenario.values || []).map((value) => [value.name, value]));
     const values = [...body.querySelectorAll("input[data-node-name]")].map((input) => {
       const prior = previous.get(input.dataset.nodeName) || {};
-      const node = graph.nodes.find((candidate) => candidate.name === input.dataset.nodeName);
-      const widget = node?.shape === "diamond" ? scenarioInputWidget(node.name) : null;
+      const node = targets.find((candidate) => candidate.name === input.dataset.nodeName);
+      const widget = node?.shape === "diamond" && !node.instancePath?.length ? scenarioInputWidget(node.name) : null;
       const widgetValue = widget ? scenarioWidgetValue(widget, input.value) : undefined;
       return {
         name: input.dataset.nodeName,
         valueExpression: widget ? String(prior.valueExpression ?? node?.valueExpression ?? "") : input.value,
-        externalValueEnabled: widget ? true : Boolean(prior.externalValueEnabled),
+        externalValueEnabled: widget ? true : (node?.instancePath?.length ? false : Boolean(prior.externalValueEnabled)),
         externalValue: widget ? deepClone(widgetValue) : deepClone(prior.externalValue ?? null),
         widgetValue,
+        ...(node?.instancePath?.length ? { instancePath: node.instancePath.slice(), nodeName: node.nodeName } : {}),
       };
     });
+    const names = new Set(values.map((value) => value.name));
+    values.push(...(scenario.values || []).filter((value) => !names.has(value.name)));
     onSave({ id: scenario.id || `scenario-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: scenarioName, values }); dismiss();
   });
   head.append(title, close); actions.append(cancel, save); card.append(head, body, actions); backdrop.appendChild(card); document.body.appendChild(backdrop); name.focus();
 }
 
-function openScenarioManager() {
+async function openScenarioManager() {
+  const generation = modelLoadGeneration;
+  if (!await prepareSubmodelsForExecution() || generation !== modelLoadGeneration) return;
   const backdrop = document.createElement("div"); backdrop.className = "modal-backdrop";
   const card = document.createElement("div"); card.className = "modal-card scenario-manager-modal"; card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
   const head = document.createElement("div"); head.className = "modal-head"; const title = document.createElement("h3"); title.textContent = t("scenarios.title"); const close = document.createElement("button"); close.type = "button"; close.className = "icon-btn modal-close-btn"; close.textContent = "×"; head.append(title, close);
@@ -9957,6 +9994,7 @@ function exportGraphData() {
       type: readDataFileType(entry.path) || "csv",
     })),
     scenarios: normalizeScenarios(graph.scenarios),
+    submodelScenarioValues: normalizeScenarioValues(graph.submodelScenarioValues),
     localFunctions: sanitizeLocalFunctions(graph).map((definition) => ({
       name: definition.name,
       params: definition.params.slice(),
@@ -10313,6 +10351,7 @@ function applyGraphData(data, { deferRuntimeInitialization = false } = {}) {
     if (path && handle) linkedReadDataFileHandles.set(path, handle);
   });
   graph.scenarios = normalizeScenarios(data?.scenarios);
+  graph.submodelScenarioValues = normalizeScenarioValues(data?.submodelScenarioValues);
   graph.properties = Array.isArray(data?.modelProperties)
     ? data.modelProperties.map((p) => ({ key: String(p?.key ?? ""), value: String(p?.value ?? "") }))
     : [];
@@ -13949,6 +13988,8 @@ function importGraphData(data) {
 
   applyGraphData({
     version: 1,
+    scenarios: normalizeScenarios(data?.scenarios),
+    submodelScenarioValues: normalizeScenarioValues(data?.submodelScenarioValues),
     modelTitle: String(data.modelTitle ?? ""),
     externalData: normalizeExternalDataEntries(data?.externalData),
     localFunctions: Array.isArray(data?.localFunctions)
@@ -14701,6 +14742,7 @@ function resetGraphToEmptyModel() {
   graph.localFunctions = [];
   graph.externalData = [];
   graph.scenarios = [];
+  graph.submodelScenarioValues = [];
   linkedReadDataFileHandles.clear();
   graph.nodes = [];
   graph.edges = [];

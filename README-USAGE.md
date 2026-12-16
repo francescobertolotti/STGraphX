@@ -970,4 +970,9 @@ scenario con `Save current configuration`; in seguito puoi applicarlo,
 modificarne i valori, duplicarlo con un altro nome oppure eliminarlo. Gli
 scenari sono salvati all'interno del file del modello. Quando applichi uno
 scenario, anche il widget associato a un parametro viene aggiornato al valore
-salvato.
+salvato. L'elenco comprende anche i parametri e gli input dei sottomodelli
+DSGraph, inclusi quelli annidati, identificati da nomi completi come
+`Cucina.Forno.temperatura`. Ogni valore si applica alla sola istanza indicata,
+prevale su un eventuale binding dal modello padre e resta attivo dopo un reset
+o la riapertura del modello principale. Le espressioni vengono valutate nel
+contesto del sottomodello; i suoi file originali non vengono modificati.

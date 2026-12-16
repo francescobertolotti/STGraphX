@@ -39,6 +39,10 @@ versione e data nel formato `## [x.y.z] - AAAA-MM-GG`.
 
 ## Unreleased
 
+- Fixed Scenario Manager to include parameters and inputs from nested DSGraph submodels using qualified instance names. Scenario values now survive reset and model reopening without modifying shared submodel files; existing root-model scenarios remain compatible.
+
+- Fixed the NetLogo Virus regression test: the official model is now included under `tests/fixtures/netlogo/`, with original attribution and license, and all test files are resolved relative to the test location instead of the working directory.
+
 - Changed `appendRow(matrix, row[, position])`: its optional `position` argument now places the row at the end (`0`, default) or at the beginning (`1`).
 - Added keyboard control for a selected Slider widget: Arrow Up and Arrow Down change its value by one configured step.
 - Changed Excel `readData` rectangular selections with one row or one column to return a one-dimensional array instead of an `n×1` or `1×m` matrix.
